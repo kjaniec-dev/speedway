@@ -1,5 +1,6 @@
 std = "lua51"
 max_line_length = 120
+ignore = { "212/self" } -- methods that do not need self (callback shapes)
 exclude_files = { "build/**", ".worktrees/**" }
 
 -- Everything outside the pure simulation may use LÖVE.
@@ -16,3 +17,7 @@ files["tests/"] = { read_globals = { "love", "jit" } }
 files["tests/run.lua"] = { ignore = { "581" } } -- not (a < b) is deliberate (NaN-safe)
 files["main.lua"] = { globals = { "love" } }
 files["conf.lua"] = { globals = { "love" } }
+
+-- tools and tests may have long data lines
+files["tools/"] = { max_line_length = 200 }
+files["tests/"].max_line_length = 160

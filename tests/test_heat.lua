@@ -3,7 +3,6 @@ local World = require("src.sim.world")
 local Params = require("src.sim.params")
 local Rules = require("src.sim.rules")
 local Track = require("src.sim.track")
-local Bike = require("src.sim.bike")
 
 local track = Track.build(require("tracks.classic"))
 local HZ = World.HZ
@@ -217,7 +216,7 @@ return function(T)
     end)
 
     it("Arcade: A alone launches automatically with an average launch", function()
-      local autoFn = function(h, _) return { steer = 0, throttle = true, slide = false } end
+      local autoFn = function() return { steer = 0, throttle = true, slide = false } end
       local d = distAfter("arcade", autoFn, 2.0)
       local perfect = function(h, _)
         local b = h.world.riders[1].bike
@@ -298,8 +297,8 @@ return function(T)
       end
       return h
     end
-    local function ride(h)
-      return function(hh, i)
+    local function ride()
+      return function()
         return { steer = 0, throttle = true, slide = false }
       end
     end
@@ -307,7 +306,7 @@ return function(T)
     it("orders a close finish correctly with sub-tick times", function()
       -- rider 2 is 4 mm ahead of rider 1: well inside one tick (v * dt = 8 cm)
       local h = nearFinish("arcade", { 0, 0.004, -0.2, -0.5 }, 10)
-      runUntil(h, ride(h), function(hh) return hh.phase == "done" end, HZ * 10)
+      runUntil(h, ride(), function(hh) return hh.phase == "done" end, HZ * 10)
       local e = h.result.entries
       expect.eq(e[1].rider, 2)
       expect.eq(e[2].rider, 1)
@@ -319,7 +318,7 @@ return function(T)
     it("awards 3-2-1-0 and re-sorts for time penalties", function()
       local h = nearFinish("arcade", { 0.3, 0.1, -0.3, -0.7 }, 10)
       h.riders[1].penalty = 3 -- rider 1 crosses first but is penalised
-      runUntil(h, ride(h), function(hh) return hh.phase == "done" end, HZ * 10)
+      runUntil(h, ride(), function(hh) return hh.phase == "done" end, HZ * 10)
       local e = h.result.entries
       expect.eq(e[1].rider, 2); expect.eq(e[1].points, 3)
       expect.eq(e[4].rider, 1); expect.eq(e[4].points, 0)
@@ -329,7 +328,7 @@ return function(T)
     it("excluded riders score nothing and rank last", function()
       local h = nearFinish("arcade", { 0.3, 0.1, -0.3, -0.7 }, 10)
       Heat.apply(h, { code = "EXCLUDED", rider = 1, title = "EXCLUDED", effect = { exclude = true } })
-      runUntil(h, ride(h), function(hh) return hh.phase == "done" end, HZ * 10)
+      runUntil(h, ride(), function(hh) return hh.phase == "done" end, HZ * 10)
       local e = h.result.entries
       expect.eq(e[1].rider, 2); expect.eq(e[1].points, 3)
       expect.eq(e[4].rider, 1); expect.eq(e[4].points, 0)
@@ -381,7 +380,7 @@ return function(T)
     it("one eligible rider left rides on and scores if he finishes", function()
       local h = nearFinish("arcade", { 0.3, 0, 0, 0 }, 10)
       for i = 2, 4 do Heat.apply(h, { code = "EXCLUDED", rider = i, title = "EXCLUDED", effect = { exclude = true } }) end
-      runUntil(h, ride(h), untilPhase("done"), HZ * 10)
+      runUntil(h, ride(), untilPhase("done"), HZ * 10)
       expect.eq(h.result.outcome, "finished")
       expect.eq(h.result.entries[1].rider, 1)
       expect.eq(h.result.entries[1].points, 3)

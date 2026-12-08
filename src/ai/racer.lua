@@ -84,6 +84,13 @@ local function targetSpeed(ai, track, s, speed, mu, u)
   return best
 end
 
+-- Hold the revs in the sweet spot: pulse A around the target (hysteresis).
+function Racer.revHold(ai, revs)
+  if revs >= ai.revTarget + 0.03 then return true end
+  if revs <= ai.revTarget - 0.05 then return false end
+  return ai.revHold
+end
+
 -- Start procedure: returns an action while the heat has not started racing for this rider.
 local function startAction(ai, heat, i, rr)
   local hr = heat.riders[i]
@@ -102,14 +109,14 @@ local function startAction(ai, heat, i, rr)
   if heat.phase == "grid" then return { steer = 0, throttle = false, slide = true } end
   if heat.phase == "ready" or heat.phase == "tape" then
     -- hold the revs in the sweet spot: pulse A around the target
-    if b.revs >= ai.revTarget + 0.03 then ai.revHold = true elseif b.revs <= ai.revTarget - 0.05 then ai.revHold = false end
+    ai.revHold = Racer.revHold(ai, b.revs)
     return { steer = 0, throttle = not ai.revHold, slide = true }
   end
   -- racing but the clutch has not been released: reaction time
   local since = heat.world.tick - heat.raceStartTick
   if not hr.released then
     local hold = since < ai.reactTicks
-    if b.revs >= ai.revTarget + 0.03 then ai.revHold = true elseif b.revs <= ai.revTarget - 0.05 then ai.revHold = false end
+    ai.revHold = Racer.revHold(ai, b.revs)
     return { steer = 0, throttle = hold and not ai.revHold or not hold, slide = hold }
   end
   return nil

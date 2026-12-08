@@ -1,0 +1,5 @@
+.worktrees/
+.serena/
+build/
+*.love
+config/tuning_*.lua

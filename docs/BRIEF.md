@@ -1,0 +1,192 @@
+# Speedway — authoritative project brief
+
+This document consolidates the original bootstrap brief, the *Additional Gameplay
+Requirements*, the *Additional track requirements*, the *Arcade and Simulation
+gameplay profiles* addendum and the *Final Gameplay and Presentation Addendum*, plus
+owner decisions made in conversation. Where sources conflict, the later addendum wins;
+explicit resolutions are listed in §12. Not a claim of compliance with any real
+speedway federation rules.
+
+## 1. Product
+
+Fast, competitive 2D top-down motorcycle **speedway** racing for a company arcade
+machine: short sessions during breaks, premium 1990s-inspired pixel art with modern
+lighting/particles, satisfying physics. **Fun first, arcade first, quality over scope.**
+
+- Title: **Speedway** (owner decision; replaces the working title "SPEEDWAY '96").
+- UI language: **English** only.
+- Owner = product owner, creative director, manual tester. Development locally;
+  later integration into an unknown company browser framework (G6, not speculative).
+
+## 2. Technology
+
+- Lua + **LÖVE 11.5** (LuaJIT on desktop; macOS and Windows during development).
+- Browser via love.js (LÖVE 11.5 → WebAssembly) is a future target; smoke-tested in G0
+  (see `docs/browser.md`).
+- Logical resolution **640×512** (the arcade screen's native resolution, rendered 1:1);
+  **512×384** supported. Integer scaling + letterboxing on other displays.
+- Fixed-timestep simulation at **120 Hz**, interpolated rendering, target 60 FPS.
+- Input: digital joystick + two buttons (A, B) per player; keyboard and gamepad for
+  development. No mouse, no third button, no Start button required.
+- GLSL shaders only for optional enhancements, written GLSL-ES-safe.
+- Gameplay core in plain Lua 5.1 semantics; no FFI, native extensions or heavy
+  third-party libraries. Seeded RNG; deterministic, serializable simulation state.
+
+## 3. Rules and competition format
+
+- 4 rider slots (humans or AI), exactly **4 laps** per heat, counterclockwise, standing
+  start behind a tape, no brakes, heats of ~45–90 s.
+- Heat scoring **3-2-1-0**; cumulative standings; intermediate standings after every
+  heat; final standings and podium.
+- Competition length 1–15 heats. Presets: Quick Race 1, **Mini Cup 4 (default)**,
+  Grand Prix 8, Championship 12, Custom 1–15.
+- **Gate rotation:** gate = (slot + heat) mod 4, so every rider uses every gate once
+  per 4-heat cycle (cycle repeats for longer competitions).
+- Helmets red, blue, white, yellow — bound to player identity, never to the gate.
+- Equal final points → shared position, unless the optional tie-break (most heat wins,
+  then best finishing positions) is enabled.
+
+## 4. Game modes (eventual desktop release)
+
+Single Player (1 human + 3 AI) · Local Multiplayer (2–4 humans + AI) · Individual
+Championship · Team Battle 2v2 · Time Attack · Practice · AI attract/demo.
+
+**Team Battle:** red+blue vs white+yellow; individual 3-2-1-0 points summed per team
+(5:1, 4:2, 3:3 per heat); up to 15 heats; fair gate rotation; team and player identity
+independent of gates; AI teammates weigh team result over own position.
+
+## 5. Gameplay profiles
+
+One physics engine, one rules infrastructure, one input system. Profiles are
+configuration plus targeted rule variations (`config/profiles/*.lua`). Arcade is the
+default. Independent of AI difficulty. Separate leaderboards/records per profile.
+
+| | **Arcade** (default) | **Simulation** |
+|---|---|---|
+| Handling | strong steering/stability assist, forgiving traction loss | less assist, sharper traction loss, more inertia |
+| Surface | reduced influence of wear/grooves | full influence |
+| Contact/crashes | minor contact = speed/stability loss; falls recover after ~3 s | consequential; serious crashes can stop the heat |
+| First false start | warning + restart | warning + restart |
+| Repeated false starts | time penalty | exclusion |
+| Tape contact | time penalty | exclusion |
+| Track cutting | safe repositioning / penalty | exclusion if it gains an unfair advantage |
+| Persistent wrong way | repositioning | exclusion |
+| Interruptions | avoided (no lengthy restarts) | eligible riders contest restarted heats |
+
+Excluded riders score 0 and take no further part in that heat. Heat exclusion is not
+competition disqualification; normal racing incidents never disqualify.
+
+## 6. Start procedure and referee
+
+- Riders lined up behind an animated tape → ready phase → seeded random delay within
+  configurable bounds → tape rises. Flag/light signals for start, interruption, last
+  lap (yellow) and finish (chequered).
+- **Launch with two buttons (proposal, G1):** hold B (clutch/feet) + A (revs) is legal;
+  release B as the tape rises. Reaction time and revs decide launch quality. Holding
+  only A gives an average automatic launch. Revving is never a false start; forward
+  movement past a threshold is; touching the tape is tape contact.
+- **Referee:** one deterministic, testable module; consumes simulation events, emits
+  decisions with on-screen explanations: FALSE START, WARNING, TAPE CONTACT, CRASH,
+  RACE STOPPED, RESTART, TIME PENALTY, EXCLUDED.
+- Collision responsibility from physical evidence (who closed in, impact angle and
+  relative speed). Ambiguous incidents = racing incidents, no punitive exclusion.
+- Termination guarantees: max 2 restarts per heat (then classify), heat timeout
+  ~3 min (classify by distance), one eligible rider must finish to score, zero
+  eligible riders = void heat (0 points). Accurate finish timing (sub-tick
+  interpolation at the line) for close finishes.
+- Time penalties are added to finishing time and re-sort the classification.
+
+## 7. Motorcycle handling (the core)
+
+Custom 2D simcade model (`src/sim/bike.lua`): separate heading and velocity, slip angles
+on both tyres, progressive grip loss/recovery, rear friction circle (drive eats side
+grip, so throttle swings the rear out), no brakes (engine braking + drag + sideways
+scrub), surface-dependent grip, fence/barrier collisions. Digital steering is ramped
+inside the simulation (identical for humans and AI). Steering asks for a yaw rate the
+tyres can plausibly deliver; the front wheel chases it — opposite lock emerges
+naturally. Button B = weight shift: lowers rear grip and asks for more rotation.
+Three slide-mode variants (hybrid / natural / assisted) remain switchable for owner
+evaluation. All parameters live in `config/handling.lua`.
+
+Crashes (G2): falls and spinouts only from physical conditions (impact speed, relative
+velocity, direction, slip angle, grip) — never random; fallen bikes are temporary
+obstacles; safe re-entry.
+
+## 8. Tracks and stadiums
+
+- Data-driven definitions in `tracks/*.lua` (format documented in `tracks/classic.lua`):
+  convex rounded-polygon inner kerb with per-corner radius and bend width, straight
+  width, start line, surface cross-section, visual identity. Asymmetric layouts are
+  supported; geometry directly shapes handling and strategy.
+- ≥ 4 fictional stadiums in the final release (Classic Speedway, Night Arena, Short
+  Track, High Speed Oval), each with its own geometry, surface and look. **One stadium
+  until handling is accepted.**
+- Track selection before a competition: Fixed, Random, Rotation (between heats).
+- Every stadium fully visible at both resolutions (automated test).
+- Separate lap/race records per stadium **and** profile; surface evolution kept per
+  stadium within a competition.
+- Spatial surface grid in track space: inside hard and slick (shortest), outside
+  loose "cushion" with drive (longest); later grooves, wear, dirt displacement, tyre
+  marks, optional maintenance/grading between heats (short, skippable animation). No
+  universally dominant line.
+
+## 9. AI
+
+Same physics, same digital actions, same rules. Starts, line choice, throttle/slide
+control, corner anticipation, overtaking/defending, collision avoidance, recovery,
+reliable finishing, team awareness. Personalities: inside specialist, outside
+specialist, aggressive, consistent technician. Difficulty changes decision quality,
+reaction time, consistency and technique — never grip/power. No teleporting, no
+rubber-banding.
+
+## 10. Presentation and audio
+
+Premium pixel-art stadiums, detailed top-down bikes with leaning/slide animation,
+distinctive helmets, crowd, flags, floodlights, dynamic shadows, dust, tyre marks,
+lighting, subtle screen shake; riders always readable (effects never obscure them).
+Clear Arcade vs Simulation visual distinction. HUD: heat, lap, position, race time,
+standings. Results with lap times, penalties, exclusions. Audio: engine pitch from
+simulated RPM/throttle, sliding, impacts, gate, countdown, finish, reactive crowd,
+menu feedback; configurable volumes; audio never affects simulation. All
+non-interactive sequences short and skippable.
+
+## 11. Arcade experience
+
+Attract/demo → player selection → race → results → rematch or attract. Everything
+with joystick + 2 buttons; simultaneous multi-player input; safe handling of
+controller disconnects, focus loss and stuck inputs; inactivity timeout to attract;
+fast rematch; configurable session length and volumes; local records; no network
+services required. Dev tools never reachable in the arcade build
+(`config/build.lua: allow_dev = false`).
+
+## 12. Conflict resolutions
+
+1. "Optional crash mechanics" (original) vs "crashes mandatory" (addendum) → **mandatory**, from G2.
+2. Original roadmap G2 = visuals → **rules/crashes before visuals** (owner approved order).
+3. Working title SPEEDWAY '96 → **Speedway**.
+4. "One stadium" (original) vs "≥ 4 stadiums" → one until handling acceptance, then ≥ 4 in G5.
+5. Arcade *ruleset* (gameplay addendum) and Arcade *profile* (profiles addendum) are the
+   same switch: a profile bundles handling configuration and its ruleset.
+6. "Configurable penalties" vs fixed profile tables above → profile tables are defaults;
+   values are configurable per profile.
+7. Optional polish (crash replays, photo finish, Time Attack ghosts, weather, track
+   tools) is evaluated only after the core game is accepted.
+8. Online multiplayer, company framework adapter, servers, accounts: out of scope until
+   framework requirements exist.
+
+## 13. Non-goals
+
+Career, club management, licensing, upgrades, monetization, online accounts, open
+world, 3D, custom multiplayer backend, unnecessary menus or progression.
+
+## 14. Roadmap
+
+| Milestone | Scope | Acceptance |
+|---|---|---|
+| **G0 Handling** ✅ built, awaiting owner test | one bike, Classic stadium (data-driven), physics, profiles, digital input, boundaries, lap/sector timing, telemetry + live tuning, replays, tests, headless sim, browser smoke test | the bike is genuinely enjoyable to ride |
+| **G1 Racing** | 4 riders, rider-rider contact physics, AI v1 + personalities, tape + start procedure, basic referee (false start, tape, warnings), positions, heat result, Arcade ruleset, 2 local players | full heats vs AI and a second player |
+| **G2 Rules & competition** | crashes/spinouts/falls, obstacles, re-entry, responsibility, stoppage/restart, exclusions, Simulation ruleset, multi-heat competitions, gate rotation, team scoring, dynamic surface persisting between heats | fair, understandable referee; complete competitions |
+| **G3 Visuals** | style frame first, then sprites, stadium art, lean/slide animation, dust, marks, shadows, lighting, HUD, flags/lights | approved visual direction |
+| **G4 Arcade loop & audio** | attract/demo, player select, modes, countdown, results, podium, rematch, records per stadium × profile, audio, inactivity, full 2-button navigation, disconnect handling | full loop without keyboard/mouse |
+| **G5 Content & polish** | 3+ more stadiums, track selection modes, AI personalities/team play, balancing, performance at both resolutions, optional polish evaluation | stable local release |
+| **G6 Framework** | deferred until company requirements exist | — |

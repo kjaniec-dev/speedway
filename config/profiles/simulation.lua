@@ -12,5 +12,12 @@ return {
     steer_rate = 5,
     yaw_damping = 4,
   },
-  rules = {},
+  rules = {
+    start = { auto_launch = false },
+    crash = { fall_destab = 4.2, fence_speed = 9.5, spin_beta = 1.05, decel = 12,
+              solid_time = 3.0, recover_time = 5.0, stop_heat = true },
+    referee = { false_start_repeat = "exclusion", tape_contact = "exclusion", cutting = "exclusion",
+                wrong_way = "exclusion", fault_first = "warning", fault_penalty = 5,
+                dangerous_exclude = true },
+  },
 }

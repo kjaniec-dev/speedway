@@ -26,8 +26,8 @@ local Racer = {}
 Racer.PERSONALITIES = {
   inside     = { line = 0.30, corner = 0.0,  clearance = 1.25, pass = 0.8, slide = 0.0 },
   outside    = { line = 0.66, corner = 0.0,   clearance = 1.25, pass = 0.8, slide = 0.0 },
-  aggressive = { line = 0.45, corner = 0.0,   clearance = 0.95, pass = 1.0, slide = 0.0 },
-  technician = { line = 0.45, corner = 0.0,   clearance = 1.4,  pass = 0.9, slide = 0.0 },
+  aggressive = { line = 0.45, corner = 0.0,   clearance = 1.15, pass = 1.0, slide = 0.0 },
+  technician = { line = 0.45, corner = 0.0,   clearance = 1.25, pass = 0.9, slide = 0.0 },
 }
 Racer.ORDER = { "technician", "aggressive", "inside", "outside" }
 
@@ -201,7 +201,7 @@ function Racer.act(ai, heat, i)
   local uBase = clamp(ai.line + ai.wander, 0.12, 0.92)
   local uWant, lift = traffic(ai, heat, i, b, uBase, width)
   -- move the working line towards the wanted one at a limited rate
-  local maxStep = (ai.lineRate or 0.3) / HZ -- u per second: lateral speed stays near 2 m/s
+  local maxStep = (ai.lineRate or 0.18) / HZ -- u per second: lateral speed stays near 2 m/s
   ai.u = ai.u + clamp(uWant - ai.u, -maxStep, maxStep)
   local u = ai.u
 

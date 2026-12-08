@@ -45,7 +45,7 @@ function Referee.judgeStart(h)
     local rr = w.riders[i]
     if not rr.out and not hr.startFlagged then
       local moved = rr.dist - (hr.dist0 or rr.dist)
-      local touching = h.world.riders[i].dist + h.params.contact_radius >= 0
+      local touching = Heat.tapeClearance(h, i) <= 0
       local d
       if touching then
         hr.startFlagged = true

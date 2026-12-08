@@ -25,6 +25,9 @@ local corner = tonumber(args.corner)
 local kerbPush = tonumber(args.kerb)
 local trackId = args.track or "classic"
 local seed0 = tonumber(args.seed) or 1
+if args.gripo then local g = require("tracks." .. trackId).surface.grip g[#g][2] = tonumber(args.gripo) end
+if args.gripi then local g = require("tracks." .. trackId).surface.grip g[1][2] = tonumber(args.gripi) end
+if args.stagger then require("tracks." .. trackId).start.stagger = tonumber(args.stagger) end
 if args.startat then require("tracks." .. trackId).start.at = tonumber(args.startat) end
 
 local profiles = profileArg == "all" and { "arcade", "simulation" } or { profileArg }

@@ -26,8 +26,8 @@ local EXPECTED = {
 }
 -- Shipped Classic stadium (G1 surface), same driver, seed 1.
 local EXPECTED_G1 = {
-  arcade     = { inside = 7167, middle = 6817, outside = 6996 },
-  simulation = { inside = 8429, middle = 7434, outside = 7556 },
+  arcade     = { inside = 7157, middle = 6835, outside = 7055 },
+  simulation = { inside = 8262, middle = 7456, outside = 7655 },
 }
 local LINES = { inside = 0.18, middle = 0.45, outside = 0.75 }
 local TOLERANCE_TICKS = 6 -- 0.05 s: absorbs float differences between platforms

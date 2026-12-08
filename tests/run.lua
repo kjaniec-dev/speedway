@@ -79,6 +79,7 @@ local FILES = {
   "tests.test_sim",
   "tests.test_contact",
   "tests.test_heat",
+  "tests.test_referee",
   "tests.test_competition",
   "tests.test_session",
   "tests.test_baseline",

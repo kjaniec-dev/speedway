@@ -37,7 +37,9 @@ end
 local function startLine(heat, L)
   local tr = heat.track
   local w = Track.widthAt(tr, tr.length)
-  local x1, y1 = Track.pointAt(tr, tr.length, 0)
+  -- angled tape: the inside end is set back by the gate stagger
+  local back = 3 * ((tr.def.start and tr.def.start.stagger) or 0)
+  local x1, y1 = Track.pointAt(tr, tr.length - back, 0)
   local x2, y2 = Track.pointAt(tr, tr.length, w)
   local sx1, sy1 = Layout.toScreen(L, x1, y1)
   local sx2, sy2 = Layout.toScreen(L, x2, y2)
@@ -69,10 +71,10 @@ end
 function RaceView.drawGates(L, heat)
   if heat.phase ~= "grid" and heat.phase ~= "ready" and heat.phase ~= "tape" then return end
   local tr = heat.track
-  local s = tr.length - 3.4
-  local w = Track.widthAt(tr, s)
+  local stagger = (tr.def.start and tr.def.start.stagger) or 0
+  local w = Track.widthAt(tr, tr.length)
   for g = 1, 4 do
-    local x, y = Track.pointAt(tr, s, w * (g - 0.5) / 4)
+    local x, y = Track.pointAt(tr, tr.length - 3.4 - (4 - g) * stagger, w * (g - 0.5) / 4)
     local sx, sy = Layout.toScreen(L, x, y)
     PixelFont.printCentered(tostring(g), sx, sy + 14, DIM, 1, false)
   end

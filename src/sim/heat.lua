@@ -63,8 +63,9 @@ function Heat.startSequence(h)
   local w, rules = h.world, h.rules
   local track = h.track
   local p = h.params
-  local s = track.length - (rules.start.tape_clear + p.contact_radius + p.cg_front)
-  local width = Track.widthAt(track, s)
+  local s0 = track.length - (rules.start.tape_clear + p.contact_radius + p.cg_front)
+  local width = Track.widthAt(track, s0)
+  local stagger = (track.def.start and track.def.start.stagger) or 0
   h.startNo = h.startNo + 1
   for i, hr in ipairs(h.riders) do
     local rr = w.riders[i]
@@ -72,7 +73,9 @@ function Heat.startSequence(h)
       rr.out = true
     else
       rr.out = false
-      World.placeRider(w, i, s, width * (hr.gate - 0.5) / 4)
+      -- the tape is angled: the inside gates start further back (gate_stagger per gate)
+      hr.tapeDist = -(4 - hr.gate) * stagger
+      World.placeRider(w, i, s0 + hr.tapeDist, width * (hr.gate - 0.5) / 4)
       local b = rr.bike
       b.clutch = false
       hr.released, hr.releaseTick, hr.bLock, hr.auto = false, nil, false, false
@@ -150,7 +153,7 @@ end
 
 -- Distance between the leading tyre edge and the tape (negative = past it).
 function Heat.tapeClearance(h, i)
-  return -(h.world.riders[i].dist + h.params.contact_radius)
+  return (h.riders[i].tapeDist or 0) - (h.world.riders[i].dist + h.params.contact_radius)
 end
 
 -- True while the tape is a barrier.

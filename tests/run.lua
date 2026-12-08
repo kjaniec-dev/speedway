@@ -76,6 +76,7 @@ local FILES = {
   "tests.test_laps",
   "tests.test_input",
   "tests.test_sim",
+  "tests.test_baseline",
 }
 
 function T.run(filter)

@@ -16,7 +16,7 @@ lighting/particles, satisfying physics. **Fun first, arcade first, quality over 
 - Title: **Speedway** (owner decision; replaces the working title "SPEEDWAY '96").
 - UI language: **English** only.
 - Owner = product owner, creative director, manual tester. Development locally;
-  later integration into an unknown company browser framework (G6, not speculative).
+  later integration into an unknown company browser framework (G5, not speculative).
 
 ## 2. Technology
 
@@ -81,7 +81,7 @@ competition disqualification; normal racing incidents never disqualify.
 - Riders lined up behind an animated tape → ready phase → seeded random delay within
   configurable bounds → tape rises. Flag/light signals for start, interruption, last
   lap (yellow) and finish (chequered).
-- **Launch with two buttons (proposal, G1):** hold B (clutch/feet) + A (revs) is legal;
+- **Launch with two buttons (proposal, G1 slice 2):** hold B (clutch/feet) + A (revs) is legal;
   release B as the tape rises. Reaction time and revs decide launch quality. Holding
   only A gives an average automatic launch. Revving is never a false start; forward
   movement past a threshold is; touching the tape is tape contact.
@@ -108,7 +108,7 @@ naturally. Button B = weight shift: lowers rear grip and asks for more rotation.
 Three slide-mode variants (hybrid / natural / assisted) remain switchable for owner
 evaluation. All parameters live in `config/handling.lua`.
 
-Crashes (G2): falls and spinouts only from physical conditions (impact speed, relative
+Crashes (G1): falls and spinouts only from physical conditions (impact speed, relative
 velocity, direction, slip angle, grip) — never random; fallen bikes are temporary
 obstacles; safe re-entry.
 
@@ -161,10 +161,10 @@ services required. Dev tools never reachable in the arcade build
 
 ## 12. Conflict resolutions
 
-1. "Optional crash mechanics" (original) vs "crashes mandatory" (addendum) → **mandatory**, from G2.
-2. Original roadmap G2 = visuals → **rules/crashes before visuals** (owner approved order).
+1. "Optional crash mechanics" (original) vs "crashes mandatory" (addendum) → **mandatory**, from G1.
+2. Original roadmap G2 = visuals → rules/crashes before visuals (owner approved order); 2026-12-08: rules merged into G1, visuals now G2.
 3. Working title SPEEDWAY '96 → **Speedway**.
-4. "One stadium" (original) vs "≥ 4 stadiums" → one until handling acceptance, then ≥ 4 in G5.
+4. "One stadium" (original) vs "≥ 4 stadiums" → one until handling acceptance, then ≥ 4 in G4.
 5. Arcade *ruleset* (gameplay addendum) and Arcade *profile* (profiles addendum) are the
    same switch: a profile bundles handling configuration and its ruleset.
 6. "Configurable penalties" vs fixed profile tables above → profile tables are defaults;
@@ -181,12 +181,13 @@ world, 3D, custom multiplayer backend, unnecessary menus or progression.
 
 ## 14. Roadmap
 
+Revised 2026-12-08 (owner): rules and competition are merged into G1; major graphics move to G2.
+
 | Milestone | Scope | Acceptance |
 |---|---|---|
-| **G0 Handling** ✅ built, awaiting owner test | one bike, Classic stadium (data-driven), physics, profiles, digital input, boundaries, lap/sector timing, telemetry + live tuning, replays, tests, headless sim, browser smoke test | the bike is genuinely enjoyable to ride |
-| **G1 Racing** | 4 riders, rider-rider contact physics, AI v1 + personalities, tape + start procedure, basic referee (false start, tape, warnings), positions, heat result, Arcade ruleset, 2 local players | full heats vs AI and a second player |
-| **G2 Rules & competition** | crashes/spinouts/falls, obstacles, re-entry, responsibility, stoppage/restart, exclusions, Simulation ruleset, multi-heat competitions, gate rotation, team scoring, dynamic surface persisting between heats | fair, understandable referee; complete competitions |
-| **G3 Visuals** | style frame first, then sprites, stadium art, lean/slide animation, dust, marks, shadows, lighting, HUD, flags/lights | approved visual direction |
-| **G4 Arcade loop & audio** | attract/demo, player select, modes, countdown, results, podium, rematch, records per stadium × profile, audio, inactivity, full 2-button navigation, disconnect handling | full loop without keyboard/mouse |
-| **G5 Content & polish** | 3+ more stadiums, track selection modes, AI personalities/team play, balancing, performance at both resolutions, optional polish evaluation | stable local release |
-| **G6 Framework** | deferred until company requirements exist | — |
+| **G0 Handling** ✅ accepted 2026-12-08 as a foundation (tag `g0`; see `docs/G0-ACCEPTANCE.md`) | one bike, Classic stadium (data-driven), physics, profiles, digital input, boundaries, lap/sector timing, telemetry + live tuning, replays, tests, headless sim, browser smoke test | the bike is genuinely enjoyable to ride (final balance still open) |
+| **G1 Racing and rules** (plan: `docs/G1-PLAN.md`) | 4 riders, contact + crashes, AI v1 + personalities, tape/start, referee (false start, tape, penalties, exclusions, restarts), positions/scoring, 4-lap heats, multi-heat competitions, gate rotation, Arcade + Simulation rules, local multiplayer input | full competitions vs AI and with 2+ local players; racing-line balance resolved by competitive testing |
+| **G2 Visuals** | style frame first, then sprites, stadium art, lean/slide animation, dust, marks, shadows, lighting, HUD, flags/lights | approved visual direction |
+| **G3 Arcade loop & audio** | attract/demo, player select, modes, countdown, results, podium, rematch, records per stadium × profile, audio, inactivity, full 2-button navigation, disconnect handling | full loop without keyboard/mouse |
+| **G4 Content & polish** | 3+ more stadiums, track selection modes, team battle, dynamic surface, AI personalities/team play, balancing, performance at both resolutions, optional polish evaluation | stable local release |
+| **G5 Framework** | deferred until company requirements exist | — |

@@ -2,7 +2,8 @@
 
 Arcade 2D motorcycle speedway racing for a company arcade machine. Lua + LÖVE 11.5.
 Authoritative brief and roadmap: [`docs/BRIEF.md`](docs/BRIEF.md).
-Current milestone: **G0 — handling prototype** (one rider, Classic stadium).
+Current milestone: **G1 — racing and rules** (plan: [`docs/G1-PLAN.md`](docs/G1-PLAN.md)).
+G0 handling prototype accepted: [`docs/G0-ACCEPTANCE.md`](docs/G0-ACCEPTANCE.md), tag `g0`.
 
 ## Run
 

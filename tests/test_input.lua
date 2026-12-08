@@ -49,6 +49,16 @@ return function(T)
       expect.eq(table.concat(back), table.concat(chars))
     end)
 
+    it("player 1 keeps Z/LCtrl/Space for throttle and X/LAlt/LShift for slide", function()
+      local keys = require("config.bindings").players[1].keys
+      local function has(list, k)
+        for _, v in ipairs(list) do if v == k then return true end end
+        return false
+      end
+      for _, k in ipairs({ "z", "lctrl", "space" }) do expect.truthy(has(keys.a, k), "throttle " .. k) end
+      for _, k in ipairs({ "x", "lalt", "lshift" }) do expect.truthy(has(keys.b, k), "slide " .. k) end
+    end)
+
     it("default bindings give every player a joystick and two buttons", function()
       local b = require("config.bindings")
       expect.truthy(#b.players >= 2)

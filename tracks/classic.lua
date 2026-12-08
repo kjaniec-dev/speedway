@@ -28,7 +28,7 @@ return {
   start = { edge = 4, at = 0.62 },
   surface = {
     -- inside: hard and slick but shortest; outside: loose "cushion" that gives drive
-    grip = { { 0.0, 0.84 }, { 0.25, 0.97 }, { 0.6, 1.03 }, { 1.0, 1.12 } },
+    grip = { { 0.0, 0.90 }, { 0.25, 0.99 }, { 0.6, 1.05 }, { 1.0, 1.16 } },
     loose = { { 0.0, 0.0 }, { 0.5, 0.12 }, { 0.85, 0.5 }, { 1.0, 0.9 } },
     grass = { grip = 0.5, drag = 0.3 },
   },

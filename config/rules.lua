@@ -47,6 +47,10 @@ return {
     fallen_mass = 3,             -- a lying bike pushes back like this many bikes
   },
 
+  ai = {
+    corner = 0.93,               -- corner speed as a share of the grip limit sqrt(mu g R)
+  },
+
   referee = {
     fault_min_closing = 3.0,     -- contacts slower than this are never judged
     fault_share = 0.75,          -- one rider must supply this share of the closing motion

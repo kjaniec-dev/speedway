@@ -1,5 +1,8 @@
 # G1 — Racing and rules (plan)
 
+> Status 2026-12-08: plan approved by the owner and implemented; see `docs/G1-ACCEPTANCE.md` for what
+> was built, the evidence and the manual acceptance checklist.
+
 **Goal:** a complete, fair competition on the Classic stadium: you and up to 3 friends
 (or AI) race 4-lap heats with a start tape, referee, crashes, scoring and gate rotation,
 in Arcade or Simulation rules. Visuals stay at G0 level (placeholders where needed);

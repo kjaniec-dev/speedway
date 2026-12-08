@@ -24,7 +24,7 @@ local Racer = {}
 -- profile's rules.ai.corner;
 -- clearance = lateral gap kept to others (m); pass = how early / how close it commits to pass
 Racer.PERSONALITIES = {
-  inside     = { line = 0.30, corner = 0.0,  clearance = 1.25, pass = 0.8, slide = 0.0 },
+  inside     = { line = 0.30, corner = 0.006,  clearance = 1.25, pass = 0.8, slide = 0.0 },
   outside    = { line = 0.66, corner = 0.0,   clearance = 1.25, pass = 0.8, slide = 0.0 },
   aggressive = { line = 0.45, corner = 0.0,   clearance = 1.15, pass = 1.0, slide = 0.0 },
   technician = { line = 0.45, corner = 0.0,   clearance = 1.25, pass = 0.9, slide = 0.0 },

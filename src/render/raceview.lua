@@ -197,9 +197,17 @@ local function startHint(heat, human)
 end
 
 function RaceView.drawBanners(L, heat, y)
-  -- newest decisions of the last few seconds
+  -- newest decisions of the last few seconds, on a dark strip so the text stays readable
   local shown = 0
   local now = heat.world.tick
+  local newest = heat.decisions[#heat.decisions]
+  if newest then
+    local age0 = (now - newest.tick) / World.HZ
+    if age0 < 4.5 then
+      love.graphics.setColor(0, 0, 0, 0.55 * math.min(1, (4.5 - age0)))
+      love.graphics.rectangle("fill", L.w / 2 - 190, y - 3, 380, 54)
+    end
+  end
   for k = #heat.decisions, 1, -1 do
     local d = heat.decisions[k]
     local age = (now - d.tick) / World.HZ
@@ -212,7 +220,7 @@ function RaceView.drawBanners(L, heat, y)
         if d.detail then PixelFont.printCentered(d.detail, L.w / 2, y + 17, { 1, 1, 1, a }, 1) end
       else
         PixelFont.printCentered((d.title or d.code) .. (d.detail and (" - " .. d.detail) or ""), L.w / 2,
-          y + 28 + (shown - 1) * 10, { c[1], c[2], c[3], a * 0.8 }, 1)
+          y + 31 + (shown - 1) * 10, { c[1], c[2], c[3], a * 0.8 }, 1)
       end
       shown = shown + 1
       if shown >= 3 then break end

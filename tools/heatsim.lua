@@ -6,7 +6,8 @@
 --   mixed : technician / aggressive / inside / outside (slots 1-4), gates rotate per heat
 --   lines : four fixed-line riders u=.18 .45 .62 .75, gates rotate
 --   same  : four technicians (pure gate / slot bias test)
--- Options: difficulty=0.5 slide=0..1 track=classic seed=1
+-- Options: difficulty=0.5 slide=0..1 track=classic seed=1 grip=g0 (G0 surface and no gate stagger)
+--          stagger=m gripi=.. gripo=.. startat=.. (exploration overrides)
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local Harness = require("src.ai.harness")
 local World = require("src.sim.world")
@@ -25,6 +26,11 @@ local corner = tonumber(args.corner)
 local kerbPush = tonumber(args.kerb)
 local trackId = args.track or "classic"
 local seed0 = tonumber(args.seed) or 1
+if args.grip == "g0" then -- the G0 Classic surface, for before/after comparisons
+  local def = require("tracks." .. trackId)
+  def.surface.grip = { { 0.0, 0.84 }, { 0.25, 0.97 }, { 0.6, 1.03 }, { 1.0, 1.12 } }
+  if def.start then def.start.stagger = 0 end
+end
 if args.gripo then local g = require("tracks." .. trackId).surface.grip g[#g][2] = tonumber(args.gripo) end
 if args.gripi then local g = require("tracks." .. trackId).surface.grip g[1][2] = tonumber(args.gripi) end
 if args.stagger then require("tracks." .. trackId).start.stagger = tonumber(args.stagger) end

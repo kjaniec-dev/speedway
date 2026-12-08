@@ -32,5 +32,9 @@ fi
 if command -v luajit >/dev/null 2>&1; then
   echo "== headless simulation (2 laps per line and profile)"
   luajit tools/simrun.lua 2
+  echo "== competitive heats (12 AI heats per profile, must all finish)"
+  luajit tools/heatsim.lua 12 all mixed | grep -E "profile|heat time|outcomes"
+  echo "== full AI competitions (3 x 2 heats per profile)"
+  luajit tools/compsim.lua 3 2 all | grep -E "==|heats "
 fi
 echo "== OK"

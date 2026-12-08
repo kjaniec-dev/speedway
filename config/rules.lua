@@ -49,6 +49,9 @@ return {
 
   ai = {
     corner = 0.93,               -- corner speed as a share of the grip limit sqrt(mu g R)
+    pace = {                     -- per-personality corner-speed offsets (balance from competitive heats)
+      technician = 0, aggressive = 0, inside = 0, outside = 0,
+    },
   },
 
   referee = {

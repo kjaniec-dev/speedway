@@ -31,7 +31,8 @@ function Harness.new(spec)
       human = r.human or false, name = COLORS[i]:upper() }
     ais[i] = Racer.new({ personality = r.personality, difficulty = r.difficulty,
       seed = (spec.seed or 1) * 31 + i, line = r.line, slide = r.slide, corner = r.corner,
-      kerbPush = r.kerbPush, base = rules.ai.corner })
+      kerbPush = r.kerbPush, base = rules.ai.corner,
+      pace = rules.ai.pace[r.personality or "technician"] })
   end
   local heat = Heat.new({ track = getTrack(spec.track or "classic"), params = params, rules = rules,
     seed = spec.seed or 1, riders = hr })

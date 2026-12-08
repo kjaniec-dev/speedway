@@ -45,7 +45,11 @@ local function parseHumans(v)
   v = tostring(v)
   local list = {}
   if v:find(",") then
-    for n in v:gmatch("%d+") do list[#list + 1] = tonumber(n) end
+    local seen = {}
+    for n in v:gmatch("%d+") do
+      n = tonumber(n)
+      if n >= 1 and n <= 4 and not seen[n] then seen[n] = true; list[#list + 1] = n end
+    end
   else
     for i = 1, math.min(4, tonumber(v) or 1) do list[i] = i end
   end
@@ -54,9 +58,19 @@ end
 
 local DIFFICULTY = { easy = 0.2, medium = 0.5, hard = 0.85 }
 
+local PRESETS = { quick = true, mini = true, gp = true, championship = true }
+
 local function parseHeats(v)
   if v == nil then return "mini" end
-  return tonumber(v) or v
+  local n = tonumber(v)
+  if n then
+    local clamped = math.max(1, math.min(15, math.floor(n)))
+    if clamped ~= n then print("--heats must be 1 to 15, using " .. clamped) end
+    return clamped
+  end
+  if PRESETS[v] then return v end
+  print("unknown --heats value '" .. tostring(v) .. "', using the Mini Cup (4 heats)")
+  return "mini"
 end
 
 function love.load(arglist)

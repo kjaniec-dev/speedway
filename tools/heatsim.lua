@@ -33,6 +33,7 @@ if args.grip == "g0" then -- the G0 Classic surface, for before/after comparison
 end
 if args.gripo then local g = require("tracks." .. trackId).surface.grip g[#g][2] = tonumber(args.gripo) end
 if args.gripi then local g = require("tracks." .. trackId).surface.grip g[1][2] = tonumber(args.gripi) end
+if args.hold then require("src.ai.racer").START_HOLD = tonumber(args.hold) end
 if args.stagger then require("tracks." .. trackId).start.stagger = tonumber(args.stagger) end
 if args.startat then require("tracks." .. trackId).start.at = tonumber(args.startat) end
 

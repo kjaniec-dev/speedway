@@ -24,14 +24,18 @@ local Racer = {}
 -- profile's rules.ai.corner;
 -- clearance = lateral gap kept to others (m); pass = how early / how close it commits to pass
 Racer.PERSONALITIES = {
-  inside     = { line = 0.30, corner = 0.006,  clearance = 1.25, pass = 0.8, slide = 0.0 },
+  inside     = { line = 0.30, corner = 0.0,  clearance = 1.25, pass = 0.8, slide = 0.0 },
   outside    = { line = 0.66, corner = 0.0,   clearance = 1.25, pass = 0.8, slide = 0.0 },
   aggressive = { line = 0.45, corner = 0.0,   clearance = 1.15, pass = 1.0, slide = 0.0 },
   technician = { line = 0.45, corner = 0.0,   clearance = 1.25, pass = 0.9, slide = 0.0 },
 }
 Racer.ORDER = { "technician", "aggressive", "inside", "outside" }
 
--- opts: personality, difficulty 0..1, seed, base (rules.ai.corner), line (override), slide (override 0..1)
+-- metres after the line the riders keep to their gate's lane before moving to their line
+Racer.START_HOLD = 0 -- 0 = off: measured worse for gate fairness (see docs/G1-ACCEPTANCE.md)
+
+-- opts: personality, difficulty 0..1, seed, base (rules.ai.corner), pace (rules.ai.pace[personality]),
+--       line (override), slide (override 0..1)
 function Racer.new(opts)
   opts = opts or {}
   local pers = Racer.PERSONALITIES[opts.personality or "technician"]
@@ -43,7 +47,7 @@ function Racer.new(opts)
     rng = rng.new((opts.seed or 1) * 104729 + 7),
     line = opts.line or pers.line,
     slideUse = opts.slide or pers.slide,
-    corner = (opts.corner or ((opts.base or 0.93) + pers.corner)) - 0.06 * (1 - d),
+    corner = (opts.corner or ((opts.base or 0.93) + pers.corner + (opts.pace or 0))) - 0.06 * (1 - d),
     kerbPush = opts.kerbPush or 8.0,
     holdTicks = d > 0.7 and 4 or (d > 0.35 and 5 or 7),
     react = 0.30 - 0.15 * d,
@@ -199,6 +203,15 @@ function Racer.act(ai, heat, i)
   ai.wander = ai.wander + (rng.next(ai.rng) - 0.5) * 0.004 * (1.2 - ai.difficulty)
   ai.wander = clamp(ai.wander, -0.06, 0.06)
   local uBase = clamp(ai.line + ai.wander, 0.12, 0.92)
+  -- the start: keep to the gate's lane until the first bend is behind us, then move to the line
+  -- (nobody cuts across the pack while it is bunched up)
+  if ai.startHeat ~= heat.startNo then
+    ai.startHeat, ai.startLane, ai.u = heat.startNo, clamp(b.u, 0.1, 0.92), nil
+  end
+  if rr.dist < (ai.startHold or Racer.START_HOLD) then
+    uBase = ai.startLane
+    ai.u = ai.u or ai.startLane
+  end
   local uWant, lift = traffic(ai, heat, i, b, uBase, width)
   -- move the working line towards the wanted one at a limited rate
   local maxStep = (ai.lineRate or 0.18) / HZ -- u per second: lateral speed stays near 2 m/s

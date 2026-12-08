@@ -55,6 +55,7 @@ local function aiFor(s, slot, heatSeed)
   return Racer.new({
     personality = Session.PERSONALITIES[slot], difficulty = s.difficulty,
     seed = heatSeed * 17 + slot, base = s.rules.ai.corner,
+    pace = s.rules.ai.pace[Session.PERSONALITIES[slot]],
   })
 end
 

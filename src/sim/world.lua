@@ -30,7 +30,7 @@ function World.new(opts)
     rules = opts.rules or Rules.build(nil),
     rng = rng.new(opts.seed or 1),
     riders = {},
-    events = {},
+    events = {}, pending = {}, inStep = false,
   }
   for i, r in ipairs(opts.riders or { { id = "p1", color = "red" } }) do
     local rider = {
@@ -100,7 +100,7 @@ end
 
 function World.step(w, inputs)
   w.tick = w.tick + 1
-  w.events = {}
+  w.events, w.pending, w.inStep = w.pending, {}, true
   local dt = World.DT
   local riders = w.riders
   for i, rider in ipairs(riders) do
@@ -133,6 +133,7 @@ function World.step(w, inputs)
     end
   end
   for i = 1, n do Crash.update(w, i) end
+  w.inStep = false
   return w.events
 end
 

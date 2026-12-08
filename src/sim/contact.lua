@@ -3,9 +3,8 @@
 -- friction, linear and yaw) and produces an evidence record that the referee and the
 -- crash model read: where each bike was hit, closing speed, direction of the contact
 -- in track space, and each rider's motion in track space. Pure Lua 5.1.
-local Track = require("src.sim.track")
 
-local sqrt, cos, sin, abs, max, min = math.sqrt, math.cos, math.sin, math.abs, math.max, math.min
+local sqrt, cos, sin, max, min = math.sqrt, math.cos, math.sin, math.max, math.min
 
 local Contact = {}
 

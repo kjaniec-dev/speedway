@@ -35,7 +35,7 @@ function Bike.new(x, y, heading)
     s = 0, d = 0, u = 0, width = 1, trackIdx = nil, onGrass = false,
     impact = 0, impactTotal = 0,
     -- standing start (G1): clutch held by B before the tape, revs, launch factor fading out
-    clutch = false, revs = 0, launchK = 1, launchT = nil,
+    clutch = false, revs = 0, launchK = 1, launchT = nil, launchArm = nil,
     wobble = 0, -- rear grip lost after contact (0..1), decays
   }
 end
@@ -129,9 +129,12 @@ function Bike.step(b, input, p, dt, track, surface)
     return
   elseif b.clutch then
     b.clutch = false
-    local k = input.auto and p.launch_auto or Bike.launchFactor(p, b.revs)
-    b.launchK, b.launchT = k, 0
+    -- the launch starts when the throttle is first open after release
+    b.launchArm = input.auto and p.launch_auto or Bike.launchFactor(p, b.revs)
     b.revs = 0
+  end
+  if b.launchArm and thrTarget > 0 then
+    b.launchK, b.launchT, b.launchArm = b.launchArm, 0, nil
   end
   if b.launchT then
     b.launchT = b.launchT + dt
@@ -292,7 +295,7 @@ function Bike.remount(b, track, margin)
   b.heading = Track.headingAt(track, b.s)
   b.vx, b.vy, b.yawRate, b.ax = 0, 0, 0, 0
   b.steer, b.throttle, b.lean, b.wobble = 0, 0, 0, 0
-  b.clutch, b.revs, b.launchT = false, 0, nil
+  b.clutch, b.revs, b.launchT, b.launchArm = false, 0, nil, nil
   b.px, b.py, b.pheading = b.x, b.y, b.heading
   b.trackIdx = nil
   updateTrackCoords(b, track)

@@ -32,6 +32,13 @@ function Crash.factor(me, t, nx, ny, otherFallen)
   return k
 end
 
+-- Events raised inside World.step join that step's list; events raised by outside code
+-- between steps (tests, scripted incidents) are delivered with the next step.
+local function emit(w, ev)
+  local list = w.inStep and w.events or w.pending
+  list[#list + 1] = ev
+end
+
 -- Put rider i on the ground.
 function Crash.fall(w, i, cause, by, destab, ev)
   local r = w.riders[i]
@@ -65,10 +72,10 @@ function Crash.fall(w, i, cause, by, destab, ev)
   r.fall = { t = 0, cause = cause, by = by, serious = serious, incident = incident, up = false }
   r.invMass = 1 / c.fallen_mass
   r.slipT = 0
-  w.events[#w.events + 1] = {
+  emit(w, {
     type = "fall", tick = w.tick, rider = i, cause = cause, by = by, destab = destab,
     serious = serious, incident = incident, count = count, contact = ev,
-  }
+  })
   return true
 end
 
@@ -149,13 +156,13 @@ function Crash.update(w, i)
       r.fall = nil
       r.ghost = { t = 0 }
       r.grace = math.floor(c.grace * HZ)
-      w.events[#w.events + 1] = { type = "recover", tick = w.tick, rider = i }
+      emit(w, { type = "recover", tick = w.tick, rider = i })
     end
     return
   end
   if r.grace > 0 then r.grace = r.grace - 1 end
   local g = r.ghost
-  if g then
+  if g and not g.hold then
     g.t = g.t + 1
     local sec = g.t / HZ
     if sec >= c.ghost_max or (sec >= c.ghost_min and safeToRide(w, i)) then

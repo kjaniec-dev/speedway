@@ -82,6 +82,7 @@ local FILES = {
   "tests.test_referee",
   "tests.test_competition",
   "tests.test_session",
+  "tests.test_lifecycle",
   "tests.test_baseline",
 }
 

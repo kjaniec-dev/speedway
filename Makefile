@@ -1,4 +1,4 @@
-.PHONY: run play test check sim heatsim compsim love web clean
+.PHONY: run play test check smoke sim heatsim compsim love web clean
 
 # Pass game options with ARGS, e.g.  make play ARGS="--humans=2 --heats=8 --profile=simulation"
 run:            ## play with dev tools (telemetry, tuning, debug keys)
@@ -12,6 +12,9 @@ test:           ## automated tests (LuaJIT and Lua 5.1 when available)
 
 check:          ## lint + tests + headless simulation
 	sh tools/check.sh
+
+smoke:          ## the real app under Xvfb with a scripted player (FULL=1 for every scenario)
+	sh tools/smoke.sh $(if $(FULL),full)
 
 sim:            ## headless test-driver laps per racing line and profile (G0 handling)
 	luajit tools/simrun.lua 4

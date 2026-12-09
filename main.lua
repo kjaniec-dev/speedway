@@ -18,6 +18,8 @@
 --   --shot=N              (dev) save a screenshot after N frames and quit
 --   --ffwd=TICKS --stop=heat|result|standings|final   (dev) simulate ahead before showing
 --   --clean                                         (dev) start with the telemetry panel hidden
+--   --smoke=single|heats [--behaviour=clean|creep|gas|carry|idle] [--rounds=N]
+--                         (dev) scripted human drives the real app loop; see tools/smoke.lua
 local build = require("config.build")
 local PixelFont = require("src.render.pixelfont")
 local Screen = require("src.platform.screen")
@@ -104,6 +106,7 @@ function love.load(arglist)
     })
   end
   if dev and args.clean then require("src.dev.overlay").showTelemetry = false end
+  if build.allow_dev and args.smoke and game then require("tools.smoke").install(game, args) end
   if args.fullscreen then
     love.window.setFullscreen(true, "desktop")
     game:resized()

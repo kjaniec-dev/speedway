@@ -110,11 +110,20 @@ local function startAction(ai, heat, i, rr)
     ai.cornerNow = ai.corner + form
   end
   local b = rr.bike
-  if heat.phase == "grid" then return { steer = 0, throttle = false, slide = true } end
-  if heat.phase == "ready" or heat.phase == "tape" then
+  local phase = heat.phase
+  if phase == "grid" then return { steer = 0, throttle = false, slide = true } end
+  if phase == "ready" or phase == "tape" then
     -- hold the revs in the sweet spot: pulse A around the target
     ai.revHold = Racer.revHold(ai, b.revs)
     return { steer = 0, throttle = not ai.revHold, slide = true }
+  end
+  if phase == "done" or (phase == "stopped" and heat.stopKind == "start") then
+    -- The heat is over, or it was stopped before the tape (false start, tape contact): this start
+    -- has no race clock (raceStartTick is only set when the tape rises), so there is nothing to
+    -- time a launch against. Hold still until the restart. A red flag during the race
+    -- ("stopped" with stopKind "race") keeps its race clock and runs the race logic below, as
+    -- before: that keeps seeded competitions reproducible.
+    return { steer = 0, throttle = false, slide = false }
   end
   -- racing but the clutch has not been released: reaction time
   local since = heat.world.tick - heat.raceStartTick

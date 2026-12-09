@@ -1,5 +1,7 @@
 # G1 acceptance record (implementation done, NOT natively accepted yet)
 
+> **Native acceptance run 1 FAILED (P1-01)** on baseline `0f0411c`; fixed below, awaiting a new native run.
+
 Branch `g1-racing`. Native macOS acceptance: **pending the owner's test**. Nothing below claims it.
 
 ## Automated evidence (Linux aarch64 sandbox, headless)
@@ -45,3 +47,23 @@ Branch `g1-racing`. Native macOS acceptance: **pending the owner's test**. Nothi
 5. Finish a heat: result screen (times, penalties, points), standings, gate rotation, final standings (`--heats=2`).
 6. `--humans=2` / `--humans=4`: all inputs independent; unplug a pad: pause, Enter = AI takes over; alt-tab: pause.
 7. Does racing feel fair/fun? Report line balance and Simulation difficulty.
+
+## P1-01: AI crash on a stop before the tape (found in the first native macOS run)
+- Symptom: `src/ai/racer.lua:120: attempt to perform arithmetic on field 'raceStartTick'` during `love . --heats=1`,
+  after the first heat, when the next heat (the explicit rematch from the final screen) was about to start.
+- Root cause: one defect. `Racer.startAction` handled grid/ready/tape and then assumed "racing" for every other phase, but a
+  stop before the tape (false start, tape contact) puts the heat in `stopped` while `raceStartTick` is still nil (it is only
+  set when the tape rises). The rematch heat false-started because the player was still holding A from dismissing the final
+  screen (Simulation: A alone before the tape is a false start); Arcade reaches it by releasing B early (checklist item 2).
+  `--heats=1` was respected: no heat starts by itself, the competition waits on the final screen for the explicit press.
+- Why 145 tests missed it: only humans can cause a stop before the tape, and no test combined a misbehaving human with AI
+  riders in a `Session`; `test_heat` has no AI; compsim/heatsim are all-AI and AI never false-starts. A mid-race red flag keeps
+  its race clock, so the stop paths that were tested were safe.
+- Fix: the AI holds still while the heat is `done` or stopped before the tape (`heat.stopKind == "start"`). Mid-race red
+  flags run exactly the old code, so all-AI competitions and heats are bit-for-bit unchanged (compsim 6x3 and heatsim 30 identical
+  before/after). No physics, balance or graphics change.
+- Regression coverage: `tests/test_lifecycle.lua` (all 16 human/AI sets x both profiles x idle/gas/creep, restarts, 4-heat
+  transitions, single-heat final screen, repeated competitions, AI launch timing after restarts, random-input fuzz of the race
+  state invariants). `tools/smoke.lua` + `tools/smoke.sh` (`make smoke`, `make smoke FULL=1`, part of `make check`) drive the
+  real LÖVE app under Xvfb with a scripted keyboard player through results, standings, final, explicit rematch and repeated
+  competitions; before the fix it reproduces the crash with the reported stack.

@@ -90,7 +90,8 @@ P pause · `.` single step · R restart the competition. Practice also has F9 (s
 ## Quality
 
 ```sh
-make check      # luacheck + tests (LuaJIT and Lua 5.1) + headless sim + a few competitive heats
+make check      # luacheck + tests (LuaJIT and Lua 5.1) + headless sim + a few competitive heats + app smoke test (Xvfb)
+make smoke      # the real app with a scripted player (FULL=1: every scenario)
 make sim        # test-driver laps per racing line and profile (G0 handling)
 make heatsim    # many 4-rider AI heats: wins by gate, line and personality, falls, referee
 make compsim    # full AI competitions through the same session the game uses

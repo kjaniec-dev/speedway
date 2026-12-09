@@ -37,5 +37,6 @@ if command -v luajit >/dev/null 2>&1; then
   echo "== full AI competitions (3 x 2 heats per profile)"
   luajit tools/compsim.lua 3 2 all | grep -E "==|heats "
 fi
-sh tools/smoke.sh # the real LÖVE app under Xvfb (skipped when love or xvfb-run is missing)
+sh tools/smoke_selftest.sh # smoke.sh's own failure rules (fake love, no LÖVE needed)
+sh tools/smoke.sh # the real LÖVE app under Xvfb (skipped when love or xvfb-run is missing, unless CI / SMOKE_REQUIRED=1)
 echo "== OK"

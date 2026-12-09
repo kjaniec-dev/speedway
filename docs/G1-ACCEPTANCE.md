@@ -19,19 +19,24 @@ Branch `g1-racing`, Draft PR #1 against `main`. **Not merged**: merging needs th
 - `.github/workflows/ci.yml`, on pull requests and pushes to `main`, Ubuntu 24.04 runners, parallel jobs
   (target 2-3 minutes): `lint` (luacheck), `luajit` (tests + headless simulations; official LuaJIT built once and cached),
   `lua51` (tests on Lua 5.1), `smoke` (the real LÖVE app under Xvfb, the six quick-set scenarios as a matrix via
-  `tools/smoke.sh part N`). The full smoke matrix (`make smoke FULL=1`, 24 runs) stays a local pre-release check.
+  `tools/smoke.sh part N`). The smoke job passes only when the app prints its `[smoke] OK` marker (a clean exit status is not
+  enough) and runs with `SMOKE_REQUIRED=1`, so missing `love` / `xvfb-run` is a failure there, never a silent skip; on a
+  developer machine without them `tools/smoke.sh` still skips. `tools/smoke_selftest.sh` (run by the `lint` job and by
+  `make check`) proves these rules with fake `love` / `xvfb-run`: a love that exits 0 without the marker fails, missing
+  dependencies fail under `CI` or `SMOKE_REQUIRED=1` and skip otherwise. The full smoke matrix (`make smoke FULL=1`, 24 runs) stays a local pre-release check.
 
 ## Deferred findings (recorded, not fixed in G1)
-Per the owner's closeout instruction these are deferred to **G5**. Their detail below comes from the existing investigation
-(see "Racing-line investigation" and "Known weaknesses"); the owner's feedback did not itemise further findings.
+Per the owner's closeout instruction these are deferred to **G4 Content & Polish** (`docs/BRIEF.md` section 14 is the
+authoritative roadmap; G5 stays the company framework integration). The G1 acceptance criterion "racing-line balance resolved by
+competitive testing" is therefore **not met and explicitly waived for G1**: G1 is accepted with these findings open, and
+G4's "balancing" scope includes them. Their detail below comes from the existing investigation (see "Racing-line
+investigation" and "Known weaknesses"); the owner's feedback did not itemise further findings.
 - **Starting gate:** gate 1 still wins most in Arcade (identical AI riders: 58 %); even after the angled-tape stagger
   (0.75 m per gate) the outer gates are slightly disadvantaged.
 - **Racing line:** Arcade line curve is a bowl (best at u .35-.45); Simulation is flat there but the kerb line costs 12-25 %.
   Arcade AI "no sliding" is a test-driver limit (corner factor 0.88), not physics.
 - **AI balance:** equal-pace AI riders form a train; Simulation "inside" specialist wins only ~4-8 %, "outside" ~35 %; hard AI
   in Simulation: 1.3 falls/heat and occasional early classification after 2 restarts.
-- Note: `docs/BRIEF.md` currently lists balancing and AI polish under G4 and describes G5 as the company framework; this
-  record follows the owner's instruction (G5) and leaves the roadmap table unchanged until the owner confirms.
 
 ## Automated evidence (Linux aarch64 sandbox, headless; also run by CI on x86_64 runners)
 - `make check`: luacheck 0 warnings; 179 tests pass on LuaJIT 2.1 and Lua 5.1 (P1-01 lifecycle and P1-02 carryover included);

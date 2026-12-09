@@ -6,9 +6,18 @@
 #   sh tools/smoke.sh          quick set (the P1-01 regression paths)
 #   sh tools/smoke.sh full     every scenario x profile x behaviour
 #   sh tools/smoke.sh part N   one item (1-6) of the quick set (CI runs them in parallel)
+#
+# A run only counts as passed when the app printed its "[smoke] OK" marker; a clean exit status alone is not enough.
+# love / xvfb-run are optional on a developer machine (the script skips), but required when CI is set (GitHub Actions
+# sets CI=true) or SMOKE_REQUIRED=1: then a missing dependency is a failure, never a silent skip.
+# tools/smoke_selftest.sh checks both rules.
 set -e
 cd "$(dirname "$0")/.."
 if ! command -v love >/dev/null 2>&1 || ! command -v xvfb-run >/dev/null 2>&1; then
+  if [ -n "${CI:-}" ] || [ "${SMOKE_REQUIRED:-}" = 1 ]; then
+    echo "== smoke: FAIL: love and xvfb-run are required here (CI or SMOKE_REQUIRED=1) but are not installed" >&2
+    exit 1
+  fi
   echo "== smoke: love or xvfb-run not installed, skipping"
   exit 0
 fi
@@ -20,7 +29,14 @@ run() { # scenario heats profile behaviour
     echo "$out" | grep -E "SMOKE|\[smoke\]|racer|src/" | tail -25
     exit 1
   }
-  echo "$out" | grep -E "^\[smoke\] OK" | sed 's/^\[smoke\] OK: //'
+  # the process exiting 0 is not proof: the scripted player must have reported OK
+  ok=$(echo "$out" | grep -E "^\[smoke\] OK" || true)
+  if [ -z "$ok" ]; then
+    echo "FAIL (no [smoke] OK marker in the output)"
+    echo "$out" | tail -25
+    exit 1
+  fi
+  echo "$ok" | sed 's/^\[smoke\] OK: //'
 }
 
 # the quick set, numbered so that CI can run the items in parallel (sh tools/smoke.sh part N)

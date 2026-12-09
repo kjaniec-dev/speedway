@@ -13,11 +13,19 @@
 -- Scenarios (--smoke=NAME):
 --   single  one heat: result screen, final screen (waits for the player), explicit rematch, repeated
 --   heats   the whole competition (--heats=N): result -> standings -> next heat ... -> final -> rematch
--- Behaviours (--behaviour=NAME): clean (proper clutch start), creep (B let go early: a false start),
---   gas (A held all the time, also across screens: a false start in Simulation), idle,
---   carry (first heat clean; afterwards A is still held when each next heat or the rematch begins: a
---   false start in Simulation).
---
+-- Behaviours (--behaviour=NAME). Player 1 uses Z = A and X = B on the keyboard. "Carried" heats are
+-- those that begin right after the player pressed a button on a screen (the next heat, the rematch):
+--   clean   proper clutch start in every heat; expects no false start
+--   creep   B let go early (a deliberate false start); expects at least one false start per heat
+--   idle    never touches anything on the grid
+--   carry   A is held on every screen and is still down when each carried heat begins (P1-02): it
+--           must not reach the bike (checked every tick against the real input path); after it is
+--           let go a clean start follows; expects no false start
+--   carryb  the same with B (the carried-over clutch must neither hold nor release the bike nor switch
+--           Arcade to the manual clutch); expects no false start
+--   gas     A is held on every screen and into each carried heat, then let go for a moment and pressed
+--           again WITHOUT the clutch: a deliberate violation. Simulation must see a false start in every
+--           heat, Arcade (A alone is an automatic clutch) none. Proves the latch hides nothing.
 -- Exit code 0 = every check passed; 1 = a check failed or the game crashed (the Lua error is printed
 -- as "SMOKE CRASH").
 local Smoke = {}
@@ -27,6 +35,9 @@ local UPDATES_PER_FRAME = 8
 local MAX_UPDATES_PER_PHASE = 60 * 60 * 6 -- a heat can take minutes of game time
 
 local held = {}
+
+local CARRY_WINDOW = 20 -- grid ticks during which a carried-over button is still physically held
+local CARRY_GAP = 6     -- ticks it is let go for ("gas": before it is pressed again without the clutch)
 
 local function fail(msg)
   io.stdout:write("SMOKE FAIL: " .. msg .. "\n")
@@ -61,34 +72,58 @@ function Smoke.install(game, args)
     return function() return 1 end -- the replacement main loop: quit with exit code 1
   end
 
+  local Devices = require("src.input.devices")
   local function session() return game.session end
   local firstSession = game.session
+  local stats = { states = {}, restarts = 0, stoppedBeforeTape = 0, blocked = 0, falseStarts = setmetatable({}, { __mode = "k" }) }
 
   -- the human (player 1: Z = A throttle, X = B clutch/slide) --------------------------------
+  local function carried(s) return s ~= firstSession or s.heatNo > 1 end
+
   local function drive()
     local s = session()
     local h = s.heat
     local phase = h.phase
     local z, x = false, false
     local mode = behaviour
-    -- carry: the first heat is ridden properly; every later heat (next heat of the competition, or
-    -- the rematch) begins with A still held down from pressing through the screens
-    if mode == "carry" then mode = (s == firstSession and s.heatNo == 1) and "clean" or "gas" end
+    local carryMode = mode == "carry" or mode == "carryb" or mode == "gas"
     if s.state == "heat" then
-      if mode == "clean" then
-        -- clutch + throttle on the grid, B let go as the tape rises
+      -- the first ticks of a carried heat: the button of the screen is still down
+      local window = carryMode and carried(s) and h.startNo == 1 and phase == "grid" and h.phaseTick < CARRY_WINDOW
+      local gap = carryMode and carried(s) and h.startNo == 1 and phase == "grid" and h.phaseTick >= CARRY_WINDOW
+        and h.phaseTick < CARRY_WINDOW + CARRY_GAP
+      if mode == "carry" or mode == "carryb" then
+        if window then
+          z, x = mode == "carry", mode == "carryb"
+        elseif gap then
+          z, x = false, false
+        else -- the proper start: clutch + throttle on the grid, B let go as the tape rises
+          z = true
+          x = phase == "grid" or phase == "ready" or phase == "tape"
+        end
+      elseif mode == "gas" then
+        z = not gap -- A all the time, never the clutch; let go for a moment after the carried window
+      elseif mode == "clean" then
         z = true
         x = phase == "grid" or phase == "ready" or phase == "tape"
       elseif mode == "creep" then
         z = true
         x = (phase == "grid") or (phase == "ready" and h.phaseTick <= 10)
-      elseif mode == "gas" then
-        z = true
       end
-    elseif behaviour == "gas" or behaviour == "carry" then
-      z = true -- still holding the throttle on every screen
+      held.z, held.x = z, x
+      if window then
+        -- the P1-02 guarantee, on the real input path: the carried-over button is down but inert
+        local act = Devices.action(1)
+        if z and act.throttle then fail("carried-over A reached the bike (heat " .. tostring(s.heatNo) .. ")") end
+        if x and act.slide then fail("carried-over B reached the bike (heat " .. tostring(s.heatNo) .. ")") end
+        stats.blocked = stats.blocked + 1
+      end
+    else
+      -- screens: carry/gas keep holding their button
+      z = (mode == "carry" or mode == "gas")
+      x = mode == "carryb"
+      held.z, held.x = z, x
     end
-    held.z, held.x = z, x
   end
 
   -- scenario plumbing: a coroutine that yields once per Game update ------------------------
@@ -114,17 +149,20 @@ function Smoke.install(game, args)
 
   -- a fresh press (screens advance on the press edge; the key may stay down afterwards)
   local function press()
-    local z = held.z
+    local key = behaviour == "carryb" and "x" or "z"
+    local z, x = held.z, held.x
     held.z, held.x = false, false
     tick()
     tick()
-    held.z = true
+    held[key] = true
     tick()
     tick()
-    held.z = z
+    held.z, held.x = z, x
+    -- one update with the restored state: a player who taps lets go before the next heat
+    -- (carry / gas restore "still held", so nothing changes for them)
+    tick()
   end
 
-  local stats = { states = {}, restarts = 0, stoppedBeforeTape = 0 }
   local lastState
   local lastStart
   local function watch()
@@ -137,6 +175,7 @@ function Smoke.install(game, args)
     end
     if s.state == "heat" then
       local h = s.heat
+      stats.falseStarts[h] = h.riders[1].falseStarts
       if h.startNo ~= lastStart and h.startNo > 1 then
         stats.restarts = stats.restarts + 1
         log("restart -> start %d", h.startNo)
@@ -163,6 +202,23 @@ function Smoke.install(game, args)
     watch()
   end
 
+  -- what each behaviour must (not) cause at the start of a heat, whatever carried over from the screens
+  local function expectStart(h, what)
+    local fs = h.riders[1].falseStarts
+    local profile = session().profileId
+    local want -- "none" | "some"
+    if behaviour == "clean" or behaviour == "carry" or behaviour == "carryb" or behaviour == "idle" then
+      want = "none"
+    elseif behaviour == "creep" then
+      want = "some"
+    elseif behaviour == "gas" then
+      want = profile == "simulation" and "some" or "none"
+    end
+    if want == "none" and fs ~= 0 then fail(what .. ": unexpected false start(s): " .. fs) end
+    if want == "some" and fs == 0 then fail(what .. ": the deliberate violation was not detected") end
+    log("%s: false starts=%d (expected %s)", what, fs, want)
+  end
+
   local function expectState(name)
     if session().state ~= name then fail("expected state " .. name .. ", got " .. session().state) end
   end
@@ -187,7 +243,9 @@ function Smoke.install(game, args)
     for n = 1, s.comp.heats do
       if s.state ~= "heat" then fail("heat " .. n .. " did not start (state " .. s.state .. ")") end
       if s.heatNo ~= n then fail("expected heat " .. n .. ", got " .. tostring(s.heatNo)) end
+      local heat = s.heat
       playHeat()
+      expectStart(heat, "heat " .. n)
       expectState("result")
       if s.comp.played ~= n then fail("played " .. s.comp.played .. " after heat " .. n) end
       stayOn("result", 2.5) -- waits for the player
@@ -225,6 +283,7 @@ function Smoke.install(game, args)
     untilCond(function() watch() return session().heat.phase == "racing" or session().state ~= "heat" end,
       "the rematch heat to start")
     log("rematch heat is racing (phase=%s, restarts=%d)", session().heat.phase, session().heat.restarts)
+    if session().state == "heat" then expectStart(session().heat, "rematch heat") end
   end
 
   function scenarios.heats()
@@ -272,9 +331,9 @@ function Smoke.install(game, args)
       end
       if coroutine.status(co) == "dead" then
         done = true
-        log("OK: %s/%s behaviour=%s, %d updates, states: %s, restarts=%d, stops before the tape=%d",
+        log("OK: %s/%s behaviour=%s, %d updates, states: %s, restarts=%d, stops before the tape=%d, carried ticks checked=%d",
           scenarioName, session().profileId, behaviour, updates, table.concat(stats.states, ">"),
-          stats.restarts, stats.stoppedBeforeTape)
+          stats.restarts, stats.stoppedBeforeTape, stats.blocked)
         io.stdout:write("SMOKE OK\n")
         io.stdout:flush()
         love.event.quit(0)

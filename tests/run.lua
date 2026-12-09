@@ -83,6 +83,7 @@ local FILES = {
   "tests.test_competition",
   "tests.test_session",
   "tests.test_lifecycle",
+  "tests.test_carryover",
   "tests.test_baseline",
 }
 

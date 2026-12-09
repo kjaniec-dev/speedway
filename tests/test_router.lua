@@ -149,4 +149,127 @@ return function(T)
       expect.truthy(not r:raw(1).a)
     end)
   end)
+
+  describe("release latch (P1-02: held buttons carried over from a screen)", function()
+    it("a held A or B reads released until it has been let go once, then works at once", function()
+      local r, be = newRouter()
+      be.down.z, be.down.x = true, true
+      r:requireRelease()
+      local raw = r:raw(1)
+      expect.truthy(not raw.a and not raw.b, "both are blocked while still held")
+      expect.truthy(not r:action(1).throttle and not r:action(1).slide)
+      be.down.z = false
+      expect.truthy(not r:raw(1).a); expect.truthy(not r:raw(1).b, "B is still held and still blocked")
+      be.down.z = true
+      expect.truthy(r:raw(1).a, "a fresh A press after the release is a real input")
+      expect.truthy(not r:raw(1).b)
+      be.down.x = false; r:raw(1); be.down.x = true
+      expect.truthy(r:raw(1).b)
+    end)
+
+    it("buttons that were not held, and the joystick, are never delayed", function()
+      local r, be = newRouter()
+      be.down.left, be.down.up = true, true -- directions held while a screen is dismissed
+      be.down.z = true
+      r:requireRelease()
+      local raw = r:raw(1)
+      expect.truthy(raw.left and raw.up, "directions are not latched")
+      expect.truthy(not raw.a)
+      be.down.x = true                      -- B was not held at the transition
+      expect.truthy(r:raw(1).b, "B pressed after the transition acts immediately")
+    end)
+
+    it("is independent for every player", function()
+      local r, be = newRouter()
+      be.down.z = true                      -- P1 holds A
+      be.down.n = true                      -- P3 holds A
+      r:requireRelease({ 1 })               -- only P1 is latched
+      expect.truthy(not r:raw(1).a)
+      expect.truthy(r:raw(3).a, "P3 was not latched")
+      be.down.g = true                      -- P2 presses A after the transition
+      expect.truthy(r:raw(2).a)
+      r:requireRelease()                    -- everybody
+      expect.truthy(not r:raw(3).a and not r:raw(2).a and not r:raw(1).a)
+      be.down.n = false
+      expect.truthy(not r:raw(3).a)
+      be.down.n = true
+      expect.truthy(r:raw(3).a, "P3 released and pressed again")
+      expect.truthy(not r:raw(1).a and not r:raw(2).a, "P1 and P2 are still blocked")
+    end)
+
+    it("is independent for every device of a player (keyboard and gamepad)", function()
+      local r, be = newRouter()
+      local p = fakePad()
+      r:joystickAdded(p)
+      be.down.z, p.buttons.a = true, true   -- same player holds A on both devices
+      r:requireRelease()
+      expect.truthy(not r:raw(1).a)
+      be.down.z = false                     -- keyboard released ...
+      expect.truthy(not r:raw(1).a, "... nothing is pressed any more")
+      be.down.z = true                      -- ... and pressed again: a fresh keyboard press
+      expect.truthy(r:raw(1).a, "the keyboard latch ended with the keyboard release")
+      be.down.z = false
+      expect.truthy(not r:raw(1).a, "the pad A is still the carried-over press: still blocked")
+      expect.truthy(#r:latched(1) == 1 and r:latched(1)[1] == "pad:a")
+    end)
+
+    it("a device that was not held at the transition works at once while the other is blocked", function()
+      local r, be = newRouter()
+      local p = fakePad()
+      r:joystickAdded(p)
+      p.buttons.b = true                    -- only the pad's B is held at the transition
+      r:requireRelease()
+      expect.truthy(not r:raw(1).b)
+      be.down.x = true                      -- the keyboard B is a fresh press
+      expect.truthy(r:raw(1).b, "keyboard B is a different device")
+      be.down.x = false
+      expect.truthy(not r:raw(1).b, "the pad B is still blocked")
+      p.buttons.b = false; r:raw(1); p.buttons.b = true
+      expect.truthy(r:raw(1).b, "released once, then pressed: works")
+    end)
+
+    it("update() ends a latch on its own, so a press between two reads is not swallowed", function()
+      local r, be = newRouter()
+      be.down.z = true
+      r:requireRelease()
+      be.down.z = false
+      r:update()                            -- a frame passes on a screen: nobody asks for controls
+      be.down.z = true
+      expect.truthy(r:raw(1).a)
+    end)
+
+    it("screens still see the held button (fresh-press detection is physical)", function()
+      local r, be = newRouter()
+      be.down.z = true
+      r:requireRelease()
+      expect.truthy(r:anyPressed(), "a held button is a pressed button for screens")
+      expect.truthy(r:physical(1).a)
+      expect.truthy(not r:raw(1).a)
+      be.down.z = false
+      expect.truthy(not r:anyPressed())
+    end)
+
+    it("losing focus does not count as a release", function()
+      local r, be = newRouter()
+      be.down.z = true
+      r:requireRelease()
+      r:setFocus(false); r:raw(1); r:update()
+      r:setFocus(true)
+      expect.truthy(not r:raw(1).a, "A is still down after the window comes back")
+    end)
+
+    it("a gamepad that was unplugged and replugged with a button held is blocked once armed", function()
+      local r = newRouter()
+      local p = fakePad("AAA")
+      r:joystickAdded(p)
+      r:joystickRemoved(p)
+      local again = fakePad("AAA")
+      r:joystickAdded(again)
+      again.buttons.a = true
+      r:requireRelease()
+      expect.truthy(not r:raw(1).a)
+      again.buttons.a = false; r:raw(1); again.buttons.a = true
+      expect.truthy(r:raw(1).a)
+    end)
+  end)
 end

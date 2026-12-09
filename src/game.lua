@@ -68,6 +68,9 @@ function Game:newSession(profileId)
   self.lastState = "heat"
   if self.effects then self.effects:clear() end
   self.acc = 0
+  -- a new competition (first start, rematch, profile change): whatever is held right now (the
+  -- button that confirmed the rematch) must be let go before it can act as a gameplay input
+  Devices.requireRelease()
 end
 
 function Game:setResolution(res)
@@ -120,6 +123,15 @@ function Game:startedHeat()
   self.world = self.session.heat.world
   if self.effects then self.effects:clear() end
   self.acc = 0
+  -- the next heat begins with the button that dismissed the standings possibly still down
+  Devices.requireRelease()
+end
+
+-- A pause ends before the tape rises: the button that resumed (or was held meanwhile) must not
+-- turn into a start input. During the race itself nothing is latched: a rider keeps the throttle.
+function Game:resumedFromPause()
+  local phase = self.session.heat.phase
+  if phase == "grid" or phase == "ready" or phase == "tape" then Devices.requireRelease() end
 end
 
 function Game:simStep()
@@ -183,12 +195,14 @@ function Game:updatePauseState()
     return true
   elseif self.pauseReason == "controller" then
     self.paused, self.pauseReason = false, nil
+    self:resumedFromPause()
   end
   return self.paused
 end
 
 function Game:update(dt)
   local s = self.session
+  Devices.update() -- ends a release latch as soon as its button is let go, on any screen
   if s.state ~= self.lastState then self:enterState(s.state) end
   if s.state ~= "heat" then
     self:updateScreens(dt)
@@ -199,6 +213,7 @@ function Game:update(dt)
     local pressed = Devices.anyPressed()
     if self.focused ~= false and pressed and not self.prevPressed then
       self.paused, self.pauseReason = false, nil
+      self:resumedFromPause()
     end
     self.prevPressed = pressed
     return
@@ -317,6 +332,7 @@ function Game:keypressed(key)
   if key == "return" and self.pauseReason == "controller" then
     for _, slot in ipairs(self.lostSlots or {}) do Session.handOverToAI(self.session, slot) end
     self.paused, self.pauseReason = false, nil
+    self:resumedFromPause()
     return
   end
   if not self.dev then return end

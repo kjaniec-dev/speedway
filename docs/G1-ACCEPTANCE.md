@@ -1,11 +1,14 @@
 # G1 acceptance record (implementation done, NOT natively accepted yet)
 
-> **Native acceptance run 1 FAILED (P1-01)** on baseline `0f0411c`; fixed below, awaiting a new native run.
+> **Native acceptance run 1 FAILED (P1-01)** on baseline `0f0411c`; fixed below. P1-01 was accepted at the technical
+> evidence level; the follow-up usability defect **P1-02** (held button carried over from a screen) is fixed below.
+> Awaiting a new native run.
 
 Branch `g1-racing`. Native macOS acceptance: **pending the owner's test**. Nothing below claims it.
 
 ## Automated evidence (Linux aarch64 sandbox, headless)
-- `make check`: luacheck 0 warnings; 145 tests pass on LuaJIT 2.1 and Lua 5.1; `love . --test` 145 pass.
+- `make check`: luacheck 0 warnings; 179 tests pass on LuaJIT 2.1 and Lua 5.1 (P1-01 lifecycle and P1-02 carryover included);
+  `love . --test` 179 pass; real-app smoke matrix `make smoke FULL=1`: 24/24 (2 profiles x 6 behaviours x 2 scenarios).
 - Tests cover: contact evidence, crashes (chain cap, safe re-entry), start/clutch/launch/lockout, false start,
   tape contact, finish with sub-tick times, penalties, exclusions, void/classified/timeout, restart cap,
   referee responsibility, cutting, wrong way, competition 1-15 heats, ties, single recording, 4-player input
@@ -67,3 +70,36 @@ Branch `g1-racing`. Native macOS acceptance: **pending the owner's test**. Nothi
   state invariants). `tools/smoke.lua` + `tools/smoke.sh` (`make smoke`, `make smoke FULL=1`, part of `make check`) drive the
   real LÖVE app under Xvfb with a scripted keyboard player through results, standings, final, explicit rematch and repeated
   competitions; before the fix it reproduces the crash with the reported stack.
+
+## P1-02: a button held while dismissing a screen leaked into the next heat (found while investigating P1-01)
+- Symptom: holding A while dismissing the final results (or the standings) started the next competition / heat with A
+  already down: in Simulation a false start, in Arcade a silent early throttle. A held B could likewise select the manual
+  clutch in Arcade (`usedB`) without the player meaning to.
+- Fix (input layer only): the router has a **release latch** (`Router:requireRelease`). Whatever A or B is physically held
+  at the moment a heat begins is ignored until that button has been let go once; the next press is a normal input with no
+  delay. The latch is per player and per device (keyboard / gamepad): releasing the keyboard never un-blocks a pad button
+  that is still down, and one player's latch never touches another player. Directions are never latched, nor is any button
+  that was not held at the transition. Screens still see the held button (fresh-press detection is physical), a window
+  without focus does not count as a release, and `Router:update()` runs every frame so a latch ends on any screen.
+- Armed (`src/game.lua`): next heat after the standings (`startedHeat`), every new competition (`newSession`: first start,
+  explicit rematch, `R`, profile change), and the end of a pause (focus return, pad back, Enter = AI takes over) but only
+  while the heat is still before the tape; during the race nothing is latched. Restarts after a stoppage are not a menu
+  transition and are not latched: a rider who keeps A down through a red flag is still judged on the grid.
+- Consequence to know about: after a carried-over press the player lets go once, then presses normally. The grid and READY
+  phases last 2.6 s or more, so there is time to re-press B for the clutch (Simulation: A without B in READY is a false start).
+- Not changed: physics, AI, balance, graphics, referee. All-AI heatsim/compsim are bit-for-bit identical.
+- Regression coverage: `tests/test_router.lua` (latch: A/B, directions, per player, per device, update, focus, replug,
+  physical screens), `tests/test_carryover.lua` (real router + sessions, both profiles: carried A across next heat and
+  rematch gives no false start and never reaches the bike; carried B does not select the manual clutch; four players; with the
+  latch disabled 5 of these fail; deliberate violations after a carried press and legitimate A+B revving with no input delay
+  are still correct). Real-app smoke (`tools/smoke.lua`): behaviours `carry` (A) and `carryb` (B) assert on the real input
+  path that the held button is inert in the first ticks of every carried heat and that no false start follows; `gas` and
+  `creep` prove deliberate violations are still detected (Simulation: A without the clutch; both profiles: clutch let go early).
+
+## Native retest (P1-02)
+1. `love . --heats=1 --profile=simulation`: finish the heat, on the final screen **press and keep holding A** (Z) through the
+   rematch start. Expected: no false start; the bike does not rev until you let go and press A again.
+2. Same with `--heats=4`: hold A while dismissing the result and standings screens; the next heat starts clean.
+3. Hold B (X) through the transition, let go, press B again: it works as the clutch. Arcade: a held B does not switch to the manual clutch.
+4. Deliberate violations still count: let go, then press A without B in READY (Simulation), or release B early (both profiles).
+5. `--humans=2`: hold A on one pad/keyboard only; the other player's A works immediately.

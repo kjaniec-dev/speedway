@@ -9,13 +9,20 @@
 --   * a gamepad stays attached to the player it was first given to; unplugging one pad
 --     never shifts the others, and a replugged pad returns to its old player;
 --   * a missing pad reads as neutral (never a stuck button) and is reported by missing();
---   * losing window focus releases every control.
+--   * losing window focus releases every control;
+--   * release latch (P1-02): a button A / B that was held when a screen was dismissed or a
+--     heat began does not count as a gameplay input until it has been released once. The
+--     latch is per player AND per device (keyboard / gamepad), so releasing the keyboard
+--     button never un-blocks a pad button that is still held, and a latch on one player
+--     never touches another player or the stick directions.
 local Actions = require("src.input.actions")
 
 local Router = {}
 Router.__index = Router
 
 local CONTROLS = { "left", "right", "up", "down", "a", "b" }
+local LATCHED = { "a", "b" }            -- buttons that need a release after a screen / heat change
+local SOURCES = { "key", "pad" }
 
 function Router.new(bindings, backend)
   local self = setmetatable({}, Router)
@@ -25,6 +32,7 @@ function Router.new(bindings, backend)
   self.pads = {}       -- padIndex -> joystick currently attached
   self.lastGuid = {}   -- padIndex -> guid of the pad that was attached
   self.everSeen = {}   -- padIndex -> true once a pad was attached
+  self.latch = {}      -- slot -> source ("key" | "pad") -> control ("a" | "b") -> true while masked
   return self
 end
 
@@ -91,26 +99,104 @@ function Router:padFor(slot)
   return nil
 end
 
--- Raw controls of player `slot` (1-based): left right up down a b.
-function Router:raw(slot)
-  local raw = Actions.rawNeutral()
-  if not self.focused then return raw end
+-- Physical controls of player `slot` (1-based), split by device: { key = raw, pad = raw }.
+-- Both are neutral while the window has no focus. No latch applied.
+function Router:sources(slot)
+  local key, pad = Actions.rawNeutral(), Actions.rawNeutral()
+  local out = { key = key, pad = pad }
+  if not self.focused then return out end
   local pb = self.bindings.players[slot]
-  if not pb then return raw end
+  if not pb then return out end
   local keys = pb.keys or {}
-  for _, c in ipairs(CONTROLS) do raw[c] = anyKey(self.backend, keys[c]) end
+  for _, c in ipairs(CONTROLS) do key[c] = anyKey(self.backend, keys[c]) end
   local j = self:padFor(slot)
   if j then
     local gp = self.bindings.gamepad
-    for _, c in ipairs(CONTROLS) do raw[c] = raw[c] or anyButton(j, gp[c]) end
+    for _, c in ipairs(CONTROLS) do pad[c] = anyButton(j, gp[c]) end
     local t = gp.stick_threshold or 0.5
     local x, y = j:getGamepadAxis("leftx"), j:getGamepadAxis("lefty")
-    raw.left = raw.left or x < -t
-    raw.right = raw.right or x > t
-    raw.up = raw.up or y < -t
-    raw.down = raw.down or y > t
+    pad.left = pad.left or x < -t
+    pad.right = pad.right or x > t
+    pad.up = pad.up or y < -t
+    pad.down = pad.down or y > t
   end
+  return out
+end
+
+local function merge(src)
+  local raw = Actions.rawNeutral()
+  for _, c in ipairs(CONTROLS) do raw[c] = src.key[c] or src.pad[c] end
   return raw
+end
+
+-- What the hardware reports for player `slot`, ignoring the release latch (screens use this
+-- to detect fresh presses).
+function Router:physical(slot)
+  return merge(self:sources(slot))
+end
+
+-- Raw controls of player `slot` (1-based): left right up down a b, with the release latch
+-- applied. A latched button reads false until its device has reported it released.
+function Router:raw(slot)
+  local src = self:sources(slot)
+  local lt = self.latch[slot]
+  if lt and self.focused then -- an unfocused window reports nothing, which is not a release
+    for _, source in ipairs(SOURCES) do
+      local m = lt[source]
+      if m then
+        for _, c in ipairs(LATCHED) do
+          if m[c] then
+            if src[source][c] then src[source][c] = false else m[c] = nil end
+          end
+        end
+      end
+    end
+  end
+  return merge(src)
+end
+
+-- Call when a screen was dismissed, a heat begins or a pause ends: every A / B that is held
+-- right now (on whichever device) must be released before it acts as a gameplay input again.
+-- `slots` limits it to some players (default: all).
+function Router:requireRelease(slots)
+  local list = slots
+  if not list then
+    list = {}
+    for slot = 1, #self.bindings.players do list[slot] = slot end
+  end
+  for _, slot in ipairs(list) do
+    local src = self:sources(slot)
+    for _, source in ipairs(SOURCES) do
+      for _, c in ipairs(LATCHED) do
+        if src[source][c] then
+          self.latch[slot] = self.latch[slot] or {}
+          self.latch[slot][source] = self.latch[slot][source] or {}
+          self.latch[slot][source][c] = true
+        end
+      end
+    end
+  end
+end
+
+-- Observe the devices once (every frame, on every screen): a latch ends as soon as its device
+-- reports the button released, even if nobody asked for the player's controls meanwhile.
+function Router:update()
+  for slot in pairs(self.latch) do self:raw(slot) end
+end
+
+-- true while a latch still blocks one of the player's buttons (for tests / diagnostics)
+function Router:latched(slot)
+  local out = {}
+  local src = self:sources(slot)
+  local lt = self.latch[slot]
+  if lt then
+    for _, source in ipairs(SOURCES) do
+      for _, c in ipairs(LATCHED) do
+        if lt[source] and lt[source][c] and src[source][c] then out[#out + 1] = source .. ":" .. c end
+      end
+    end
+  end
+  return out
 end
 
 function Router:action(slot)
@@ -133,10 +219,11 @@ function Router:missing()
   return out
 end
 
--- True when any key or button of any player is pressed (used to resume / skip screens).
+-- True when any key or button of any player is physically pressed (used to resume / skip
+-- screens; deliberately ignores the release latch).
 function Router:anyPressed()
   for slot = 1, #self.bindings.players do
-    local r = self:raw(slot)
+    local r = self:physical(slot)
     for _, c in ipairs(CONTROLS) do if r[c] then return true end end
   end
   return false

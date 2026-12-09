@@ -15,6 +15,9 @@ end
 function Devices.setFocus(f) router:setFocus(f) end
 function Devices.joystickAdded(j) router:joystickAdded(j) end
 function Devices.joystickRemoved(j) router:joystickRemoved(j) end
+function Devices.requireRelease(slots) router:requireRelease(slots) end
+function Devices.update() router:update() end
+function Devices.latched(slot) return router:latched(slot) end
 function Devices.raw(slot) return router:raw(slot) end
 function Devices.action(slot) return router:action(slot) end
 function Devices.missing() return router:missing() end

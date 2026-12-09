@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Runs the real LÖVE application under Xvfb with a scripted human (tools/smoke.lua) through the whole
 # interactive session lifecycle: heats, false starts and restarts, result / standings / final screens,
-# explicit rematch, repeated competitions in one process.
+# explicit rematch, repeated competitions in one process, and (P1-02) buttons still held from a screen.
 #
 #   sh tools/smoke.sh          quick set (the P1-01 regression paths)
 #   sh tools/smoke.sh full     every scenario x profile x behaviour
@@ -24,14 +24,16 @@ run() { # scenario heats profile behaviour
 
 if [ "$1" = "full" ]; then
   for profile in arcade simulation; do
-    for behaviour in clean creep gas carry idle; do
+    for behaviour in clean creep gas carry carryb idle; do
       run single 1 "$profile" "$behaviour"
       run heats 4 "$profile" "$behaviour"
     done
   done
 else
-  run single 1 simulation carry   # the reported crash: finish a heat, rematch with A still held
+  run single 1 simulation carry   # P1-02: A still held when the rematch begins must not reach the bike
+  run single 1 simulation gas     # ... and a deliberate A-without-clutch start is still a false start
   run single 1 arcade creep       # false start (B released early) and restart, then rematch
+  run heats 4 simulation carryb   # P1-02: B held through four heats' screens
   run heats 4 simulation creep    # four heats with false starts, standings screens, final, rematch
   run heats 4 arcade clean
 fi

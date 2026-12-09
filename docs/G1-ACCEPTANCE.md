@@ -1,12 +1,39 @@
-# G1 acceptance record (implementation done, NOT natively accepted yet)
+# G1 acceptance record (owner: native gameplay acceptable for this milestone; scope below)
 
-> **Native acceptance run 1 FAILED (P1-01)** on baseline `0f0411c`; fixed below. P1-01 was accepted at the technical
-> evidence level; the follow-up usability defect **P1-02** (held button carried over from a screen) is fixed below.
-> Awaiting a new native run.
+Branch `g1-racing`, Draft PR #1 against `main`. **Not merged**: merging needs the owner's explicit authorization.
 
-Branch `g1-racing`. Native macOS acceptance: **pending the owner's test**. Nothing below claims it.
+## Native acceptance (macOS, reported by the owner)
+- Reported 2026-12-09 on `df80ae8` (P1-01 and P1-02 fixes included): **native macOS gameplay is acceptable for the current
+  milestone.** The owner completed a race and finished third.
+- Native `make check` at `df80ae8` (owner's Mac): **179/179 tests, 24/24 headless heats, 6/6 competitions** passed.
+  (That is the headless part of `make check`: 12 AI heats x 2 profiles and 3 competitions x 2 profiles. The owner did not
+  report the Xvfb smoke stage, which needs Linux, so no native smoke result is claimed.)
+- **Not verified, therefore not claimed:** the individual items of the manual checklist below (apart from completing and
+  placing in a race), the P1-02 native retest scenarios, Simulation-profile play, multiplayer with 2-4 humans, and any
+  physical gamepad / arcade-controller acceptance. Controller behaviour is covered by automated tests with fake devices only.
+- History: native run 1 (baseline `0f0411c`) failed with P1-01 (AI crash after a stop before the tape); its fix was accepted
+  at the technical-evidence level, and P1-02 (held button carried over from a screen) was found during that investigation.
+  Both are fixed below. No runtime code changed after `df80ae8`, so no further native session is requested.
 
-## Automated evidence (Linux aarch64 sandbox, headless)
+## Continuous integration
+- `.github/workflows/ci.yml`, on pull requests and pushes to `main`, Ubuntu 24.04 runners, parallel jobs
+  (target 2-3 minutes): `lint` (luacheck), `luajit` (tests + headless simulations; official LuaJIT built once and cached),
+  `lua51` (tests on Lua 5.1), `smoke` (the real LÖVE app under Xvfb, the six quick-set scenarios as a matrix via
+  `tools/smoke.sh part N`). The full smoke matrix (`make smoke FULL=1`, 24 runs) stays a local pre-release check.
+
+## Deferred findings (recorded, not fixed in G1)
+Per the owner's closeout instruction these are deferred to **G5**. Their detail below comes from the existing investigation
+(see "Racing-line investigation" and "Known weaknesses"); the owner's feedback did not itemise further findings.
+- **Starting gate:** gate 1 still wins most in Arcade (identical AI riders: 58 %); even after the angled-tape stagger
+  (0.75 m per gate) the outer gates are slightly disadvantaged.
+- **Racing line:** Arcade line curve is a bowl (best at u .35-.45); Simulation is flat there but the kerb line costs 12-25 %.
+  Arcade AI "no sliding" is a test-driver limit (corner factor 0.88), not physics.
+- **AI balance:** equal-pace AI riders form a train; Simulation "inside" specialist wins only ~4-8 %, "outside" ~35 %; hard AI
+  in Simulation: 1.3 falls/heat and occasional early classification after 2 restarts.
+- Note: `docs/BRIEF.md` currently lists balancing and AI polish under G4 and describes G5 as the company framework; this
+  record follows the owner's instruction (G5) and leaves the roadmap table unchanged until the owner confirms.
+
+## Automated evidence (Linux aarch64 sandbox, headless; also run by CI on x86_64 runners)
 - `make check`: luacheck 0 warnings; 179 tests pass on LuaJIT 2.1 and Lua 5.1 (P1-01 lifecycle and P1-02 carryover included);
   `love . --test` 179 pass; real-app smoke matrix `make smoke FULL=1`: 24/24 (2 profiles x 6 behaviours x 2 scenarios).
 - Tests cover: contact evidence, crashes (chain cap, safe re-entry), start/clutch/launch/lockout, false start,
@@ -39,10 +66,10 @@ Branch `g1-racing`. Native macOS acceptance: **pending the owner's test**. Nothi
 - Equal-pace AI riders form a train; gate 1 still wins most in Arcade (identical riders: 58 %).
 - Simulation: AI "inside" specialist wins only ~4-8 %, "outside" ~35 %; pace offsets did not fix it (structural: kerb line + traffic).
 - Hard AI in Simulation: 1.3 falls/heat and occasional early classification after 2 restarts.
-- Visuals are temporary (G2). Gamepad input untested natively. Keyboard ghosting is a hardware limit.
+- Visuals are temporary (G2). Gamepad input untested natively (owner: no physical controller acceptance). Keyboard ghosting is a hardware limit.
 - Lua 5.1 test run takes ~60 s.
 
-## Manual acceptance checklist (macOS)
+## Manual acceptance checklist (macOS) - not itemised by the owner; only "completed a race and finished third" is reported
 1. `love . --dev --humans=1`: grid, READY lights, tape rises; hold B+A, release B at the tape: strong launch. Try A only (Arcade: auto launch).
 2. Arcade: release B early -> FALSE START, warning + restart. Simulation: A alone before tape -> false start; repeat -> EXCLUDED.
 3. After launch, tap B at once: no slide until ~0.6 s; later B slides.
@@ -96,7 +123,7 @@ Branch `g1-racing`. Native macOS acceptance: **pending the owner's test**. Nothi
   path that the held button is inert in the first ticks of every carried heat and that no false start follows; `gas` and
   `creep` prove deliberate violations are still detected (Simulation: A without the clutch; both profiles: clutch let go early).
 
-## Native retest (P1-02)
+## Native retest scenarios (P1-02), optional and not yet reported
 1. `love . --heats=1 --profile=simulation`: finish the heat, on the final screen **press and keep holding A** (Z) through the
    rematch start. Expected: no false start; the bike does not rev until you let go and press A again.
 2. Same with `--heats=4`: hold A while dismissing the result and standings screens; the next heat starts clean.

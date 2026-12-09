@@ -5,6 +5,7 @@
 #
 #   sh tools/smoke.sh          quick set (the P1-01 regression paths)
 #   sh tools/smoke.sh full     every scenario x profile x behaviour
+#   sh tools/smoke.sh part N   one item (1-6) of the quick set (CI runs them in parallel)
 set -e
 cd "$(dirname "$0")/.."
 if ! command -v love >/dev/null 2>&1 || ! command -v xvfb-run >/dev/null 2>&1; then
@@ -22,7 +23,22 @@ run() { # scenario heats profile behaviour
   echo "$out" | grep -E "^\[smoke\] OK" | sed 's/^\[smoke\] OK: //'
 }
 
-if [ "$1" = "full" ]; then
+# the quick set, numbered so that CI can run the items in parallel (sh tools/smoke.sh part N)
+quick() {
+  case "$1" in
+    1) run single 1 simulation carry ;;   # P1-02: A still held when the rematch begins must not reach the bike
+    2) run single 1 simulation gas ;;     # ... and a deliberate A-without-clutch start is still a false start
+    3) run single 1 arcade creep ;;       # false start (B released early) and restart, then rematch
+    4) run heats 4 simulation carryb ;;   # P1-02: B held through four heats' screens
+    5) run heats 4 simulation creep ;;    # four heats with false starts, standings screens, final, rematch
+    6) run heats 4 arcade clean ;;
+    *) echo "no quick smoke item $1 (1-6)"; exit 2 ;;
+  esac
+}
+
+if [ "$1" = "part" ]; then
+  quick "$2"
+elif [ "$1" = "full" ]; then
   for profile in arcade simulation; do
     for behaviour in clean creep gas carry carryb idle; do
       run single 1 "$profile" "$behaviour"
@@ -30,11 +46,6 @@ if [ "$1" = "full" ]; then
     done
   done
 else
-  run single 1 simulation carry   # P1-02: A still held when the rematch begins must not reach the bike
-  run single 1 simulation gas     # ... and a deliberate A-without-clutch start is still a false start
-  run single 1 arcade creep       # false start (B released early) and restart, then rematch
-  run heats 4 simulation carryb   # P1-02: B held through four heats' screens
-  run heats 4 simulation creep    # four heats with false starts, standings screens, final, rematch
-  run heats 4 arcade clean
+  for n in 1 2 3 4 5 6; do quick "$n"; done
 fi
 echo "== smoke OK"

@@ -1,0 +1,96 @@
+# Lightweight CI: the same gates as `make check`, split into parallel jobs so a run takes about
+# 2-3 minutes. Runs on pull requests and on pushes to main.
+#   lint      luacheck
+#   luajit    tests + headless simulations (official LuaJIT, built once and cached)
+#   lua51     tests on PUC Lua 5.1
+#   smoke     the real LÖVE app under Xvfb, one quick-set scenario per matrix job (tools/smoke.sh part N);
+#             passes only on the "[smoke] OK" marker, and fails (never skips) if love / xvfb-run are missing
+#             (lint also runs tools/smoke_selftest.sh, which proves both rules)
+# The full smoke matrix (`make smoke FULL=1`, 24 runs) is not part of CI; run it before a release.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Official LuaJIT v2.1 (not the distro's OpenResty fork, which miscompiled the simulation on arm64).
+  LUAJIT_SHA: b82d612fe6d4d9901e63cb9fb9d7ddd201b03180
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install luacheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua-check
+      - run: luacheck -q .
+      - name: Smoke script self-test (no-marker and missing-dependency paths must fail)
+        run: sh tools/smoke_selftest.sh
+
+  luajit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache LuaJIT
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/luajit
+          key: luajit-${{ env.LUAJIT_SHA }}-ubuntu-24.04
+      - name: Build LuaJIT
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$RUNNER_TEMP/luajit-src"
+          cd "$RUNNER_TEMP/luajit-src"
+          git fetch -q --depth 1 https://github.com/LuaJIT/LuaJIT.git "$LUAJIT_SHA"
+          git checkout -q FETCH_HEAD
+          make -j"$(nproc)" PREFIX="$HOME/luajit" >/dev/null
+          make install PREFIX="$HOME/luajit" >/dev/null
+      - name: Put LuaJIT on PATH
+        run: |
+          echo "$HOME/luajit/bin" >> "$GITHUB_PATH"
+      - name: Tests (LuaJIT)
+        run: luajit tests/run.lua
+      - name: Headless simulations
+        run: |
+          set -eo pipefail
+          luajit tools/simrun.lua 2
+          luajit tools/heatsim.lua 12 all mixed | grep -E "profile|heat time|outcomes"
+          luajit tools/compsim.lua 3 2 all | grep -E "==|heats "
+
+  lua51:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
+      - name: Tests (Lua 5.1)
+        run: lua5.1 tests/run.lua
+
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LÖVE and Xvfb
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq love xvfb
+      - name: Smoke test, quick set item ${{ matrix.part }}
+        env:
+          SMOKE_REQUIRED: "1" # a missing love / xvfb-run is a failure here, never a silent skip
+        run: sh tools/smoke.sh part ${{ matrix.part }}

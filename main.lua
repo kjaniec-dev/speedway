@@ -1,20 +1,30 @@
 -- Speedway — LÖVE entry point. Keeps platform glue only; gameplay lives in src/.
 --
 -- Command line (after the game folder):
+--   --heats=N|quick|mini|gp|championship   competition length (1-15 heats, default mini = 4)
+--   --humans=N | --humans=1,3              human players: first N slots, or an explicit list
+--                                          (default 1; 0 = AI demo). AI fills the other slots.
+--   --profile=arcade|simulation
+--   --difficulty=0..1|easy|medium|hard     AI decision quality (default medium)
+--   --tiebreak                             break equal points by wins, then places
+--   --seed=N                               seed of the competition (start delays, AI form)
+--   --practice                             G0 solo handling prototype (test driver: --autopilot)
 --   --dev                 dev tools (telemetry, tuning, debug keys); ignored when
 --                         config/build.lua sets allow_dev = false
 --   --res=640x512|512x384 logical resolution
---   --profile=arcade|simulation
 --   --slide=hybrid|natural|assisted
---   --autopilot           test driver controls player 1
 --   --fullscreen
 --   --test                run the automated test suite inside LÖVE and quit
 --   --shot=N              (dev) save a screenshot after N frames and quit
+--   --ffwd=TICKS --stop=heat|result|standings|final   (dev) simulate ahead before showing
+--   --clean                                         (dev) start with the telemetry panel hidden
+--   --smoke=single|heats [--behaviour=clean|creep|gas|carry|idle] [--rounds=N]
+--                         (dev) scripted human drives the real app loop; see tools/smoke.lua
 local build = require("config.build")
 local PixelFont = require("src.render.pixelfont")
 local Screen = require("src.platform.screen")
 local Devices = require("src.input.devices")
-local Game = require("src.game")
+local Game
 
 local game
 local args = {}
@@ -32,6 +42,39 @@ local function parseArgs(list)
   return out
 end
 
+local function parseHumans(v)
+  if v == nil then return { 1 } end
+  v = tostring(v)
+  local list = {}
+  if v:find(",") then
+    local seen = {}
+    for n in v:gmatch("%d+") do
+      n = tonumber(n)
+      if n >= 1 and n <= 4 and not seen[n] then seen[n] = true; list[#list + 1] = n end
+    end
+  else
+    for i = 1, math.min(4, tonumber(v) or 1) do list[i] = i end
+  end
+  return list
+end
+
+local DIFFICULTY = { easy = 0.2, medium = 0.5, hard = 0.85 }
+
+local PRESETS = { quick = true, mini = true, gp = true, championship = true }
+
+local function parseHeats(v)
+  if v == nil then return "mini" end
+  local n = tonumber(v)
+  if n then
+    local clamped = math.max(1, math.min(15, math.floor(n)))
+    if clamped ~= n then print("--heats must be 1 to 15, using " .. clamped) end
+    return clamped
+  end
+  if PRESETS[v] then return v end
+  print("unknown --heats value '" .. tostring(v) .. "', using the Mini Cup (4 heats)")
+  return "mini"
+end
+
 function love.load(arglist)
   args = parseArgs(arglist)
   if args.test then
@@ -44,14 +87,26 @@ function love.load(arglist)
   love.keyboard.setKeyRepeat(false)
   PixelFont.load()
   local dev = build.allow_dev and args.dev == true
-  game = Game.new({
-    dev = dev,
-    res = args.res,
-    profile = args.profile,
-    slideMode = args.slide,
-    autopilot = args.autopilot == true,
-    track = args.track,
-  })
+  if args.practice then
+    Game = require("src.practice")
+    game = Game.new({
+      dev = dev, res = args.res, profile = args.profile, slideMode = args.slide,
+      autopilot = args.autopilot == true, track = args.track,
+    })
+  else
+    Game = require("src.game")
+    Devices.init()
+    game = Game.new({
+      dev = dev, res = args.res, profile = args.profile, slideMode = args.slide, track = args.track,
+      humans = parseHumans(args.humans), heats = parseHeats(args.heats),
+      difficulty = DIFFICULTY[args.difficulty] or tonumber(args.difficulty) or 0.5,
+      tieBreak = args.tiebreak == true, seed = tonumber(args.seed) or 1,
+      ffwd = dev and tonumber(args.ffwd) or nil, stop = dev and args.stop or nil,
+      demo = args.humans == "0",
+    })
+  end
+  if dev and args.clean then require("src.dev.overlay").showTelemetry = false end
+  if build.allow_dev and args.smoke and game then require("tools.smoke").install(game, args) end
   if args.fullscreen then
     love.window.setFullscreen(true, "desktop")
     game:resized()
@@ -91,4 +146,13 @@ end
 
 function love.focus(f)
   Devices.setFocus(f) -- releasing focus releases all inputs (no stuck throttle)
+  if game and game.focus then game:focus(f) end
+end
+
+function love.joystickadded(j)
+  Devices.joystickAdded(j)
+end
+
+function love.joystickremoved(j)
+  Devices.joystickRemoved(j)
 end

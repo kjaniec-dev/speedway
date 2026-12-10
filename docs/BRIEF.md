@@ -41,7 +41,9 @@ lighting/particles, satisfying physics. **Fun first, arcade first, quality over 
 - Competition length 1–15 heats. Presets: Quick Race 1, **Mini Cup 4 (default)**,
   Grand Prix 8, Championship 12, Custom 1–15.
 - **Gate rotation:** gate = (slot + heat) mod 4, so every rider uses every gate once
-  per 4-heat cycle (cycle repeats for longer competitions).
+  per 4-heat cycle (cycle repeats for longer competitions). The tape is angled (stadium
+  data `start.stagger`: the inside gates start slightly further back) so the longer outer
+  path is not a built-in handicap; measured with competitive AI heats in G1.
 - Helmets red, blue, white, yellow — bound to player identity, never to the gate.
 - Equal final points → shared position, unless the optional tie-break (most heat wins,
   then best finishing positions) is enabled.
@@ -81,19 +83,36 @@ competition disqualification; normal racing incidents never disqualify.
 - Riders lined up behind an animated tape → ready phase → seeded random delay within
   configurable bounds → tape rises. Flag/light signals for start, interruption, last
   lap (yellow) and finish (chequered).
-- **Launch with two buttons (proposal, G1 slice 2):** hold B (clutch/feet) + A (revs) is legal;
-  release B as the tape rises. Reaction time and revs decide launch quality. Holding
-  only A gives an average automatic launch. Revving is never a false start; forward
-  movement past a threshold is; touching the tape is tape contact.
+- **Launch with two buttons (implemented in G1):** button B is context dependent. Before
+  the tape rises B is the clutch: hold B + A to rev (legal, the bike does not move) and
+  release B as the tape rises; reaction time and revs decide the launch (a sweet spot of
+  revs gives the full launch, no revs or sitting on the limiter costs up to ~20 % drive for
+  the first 1.4 s). While racing B is slide / weight shift, but only after the clutch was
+  released and a 0.6 s lockout passed (no accidental slide at the launch). Arcade: holding A
+  alone (never touching B) is an automatic clutch with an average launch; Simulation: A alone
+  before the tape moves the bike (= false start). Revving is never a false start; creeping
+  forward more than 0.12 m before the tape rises is; touching the tape is tape contact.
 - **Referee:** one deterministic, testable module; consumes simulation events, emits
   decisions with on-screen explanations: FALSE START, WARNING, TAPE CONTACT, CRASH,
   RACE STOPPED, RESTART, TIME PENALTY, EXCLUDED.
 - Collision responsibility from physical evidence (who closed in, impact angle and
   relative speed). Ambiguous incidents = racing incidents, no punitive exclusion.
-- Termination guarantees: max 2 restarts per heat (then classify), heat timeout
-  ~3 min (classify by distance), one eligible rider must finish to score, zero
-  eligible riders = void heat (0 points). Accurate finish timing (sub-tick
-  interpolation at the line) for close finishes.
+- Termination guarantees (explicit definitions, G1):
+  - **Restarts**: at most 2 per heat; false starts and stoppages share the budget. Warnings,
+    penalties and exclusions are kept across restarts of the same heat; excluded riders do not
+    line up again.
+  - **Restart limit reached**: a false start / tape contact is then punished (time penalty /
+    exclusion) but the start goes ahead. A *serious incident* (Simulation) after the second
+    restart does not restart the heat: the heat ends there and is **classified by race distance**
+    at that moment; eligible riders score 3-2-1-0 in that order, excluded riders 0.
+  - **Timeout**: 180 s of racing after the last start. Riders that finished keep their
+    places, the others follow by distance. If nobody finished the heat is **void**.
+  - **Finish**: after the winner crosses the line the others have 15 s to finish their own four
+    laps; anybody still out there is classified by distance behind the finishers.
+  - **Too few eligible riders**: with one eligible rider left he rides on and scores (1st)
+    if he finishes; with zero eligible riders the heat is **void** (0 points for everybody).
+  - A heat is recorded exactly once; a restarted heat never scores twice.
+  - Accurate finish timing: sub-tick interpolation of the front axle at the line, for close finishes.
 - Time penalties are added to finishing time and re-sort the classification.
 
 ## 7. Motorcycle handling (the core)
@@ -173,6 +192,10 @@ services required. Dev tools never reachable in the arcade build
    tools) is evaluated only after the core game is accepted.
 8. Online multiplayer, company framework adapter, servers, accounts: out of scope until
    framework requirements exist.
+9. "Max 2 restarts (then classify)" vs. "contest restarted heats": a third stoppage ends the heat and
+   classifies it by distance (see §6); it never restarts a third time.
+10. Arcade "first false start = warning + restart" vs. Arcade "A alone launches": A alone is an
+    automatic clutch and can never false-start; a rider who chose the clutch (touched B) can.
 
 ## 13. Non-goals
 
@@ -182,12 +205,13 @@ world, 3D, custom multiplayer backend, unnecessary menus or progression.
 ## 14. Roadmap
 
 Revised 2026-12-08 (owner): rules and competition are merged into G1; major graphics move to G2.
+This table is the authoritative roadmap; other documents must agree with it.
 
 | Milestone | Scope | Acceptance |
 |---|---|---|
 | **G0 Handling** ✅ accepted 2026-12-08 as a foundation (tag `g0`; see `docs/G0-ACCEPTANCE.md`) | one bike, Classic stadium (data-driven), physics, profiles, digital input, boundaries, lap/sector timing, telemetry + live tuning, replays, tests, headless sim, browser smoke test | the bike is genuinely enjoyable to ride (final balance still open) |
-| **G1 Racing and rules** (plan: `docs/G1-PLAN.md`) | 4 riders, contact + crashes, AI v1 + personalities, tape/start, referee (false start, tape, penalties, exclusions, restarts), positions/scoring, 4-lap heats, multi-heat competitions, gate rotation, Arcade + Simulation rules, local multiplayer input | full competitions vs AI and with 2+ local players; racing-line balance resolved by competitive testing |
+| **G1 Racing and rules** ✅ implemented 2026-12-08; native macOS gameplay acceptable for this milestone per the owner 2026-12-09, scope and deferred findings in `docs/G1-ACCEPTANCE.md` (PR #1 not merged) | 4 riders, contact + crashes, AI v1 + personalities, tape/start, referee (false start, tape, penalties, exclusions, restarts), positions/scoring, 4-lap heats, multi-heat competitions, gate rotation, Arcade + Simulation rules, local multiplayer input | full competitions vs AI and with 2+ local players; the starting-gate, racing-line and AI balance findings are **explicitly deferred to G4** (not resolved in G1) |
 | **G2 Visuals** | style frame first, then sprites, stadium art, lean/slide animation, dust, marks, shadows, lighting, HUD, flags/lights | approved visual direction |
 | **G3 Arcade loop & audio** | attract/demo, player select, modes, countdown, results, podium, rematch, records per stadium × profile, audio, inactivity, full 2-button navigation, disconnect handling | full loop without keyboard/mouse |
-| **G4 Content & polish** | 3+ more stadiums, track selection modes, team battle, dynamic surface, AI personalities/team play, balancing, performance at both resolutions, optional polish evaluation | stable local release |
+| **G4 Content & polish** | 3+ more stadiums, track selection modes, team battle, dynamic surface, AI personalities/team play, balancing (incl. G1's deferred starting-gate, racing-line and AI balance findings, `docs/G1-ACCEPTANCE.md`), performance at both resolutions, optional polish evaluation | stable local release |
 | **G5 Framework** | deferred until company requirements exist | — |

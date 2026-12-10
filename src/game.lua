@@ -1,26 +1,31 @@
--- G0 driving scene: one rider on one track, fixed-timestep simulation, interpolated
--- rendering, practice lap timing, optional dev tools.
+-- Race game (G1): a competition of 1-15 heats for 1-4 human riders plus AI, on one stadium.
+-- Wraps the pure Session (rules, AI, competition) with input, rendering, pause handling
+-- and the plain-text screens between heats. Practice (the G0 prototype) lives in
+-- src/practice.lua.
+local Session = require("src.app.session")
 local World = require("src.sim.world")
+local Heat = require("src.sim.heat")
 local Params = require("src.sim.params")
-local Bike = require("src.sim.bike")
-local Actions = require("src.input.actions")
 local Devices = require("src.input.devices")
-local LineBot = require("src.ai.linebot")
 local Layout = require("src.render.layout")
 local Stadium = require("src.render.stadium")
 local Bikes = require("src.render.bikes")
 local Effects = require("src.render.effects")
-local Hud = require("src.render.hud")
+local RaceView = require("src.render.raceview")
+local Screens = require("src.render.screens")
+local PixelFont = require("src.render.pixelfont")
 local Post = require("src.render.post")
 local Screen = require("src.platform.screen")
-local serialize = require("src.core.serialize")
+local Track = require("src.sim.track")
 
 local Game = {}
 Game.__index = Game
 
 local MAX_FRAME = 0.25
+local MIN_SCREEN_TIME = 0.9 -- seconds a result screen cannot be skipped (held buttons)
 
--- opts: track, profile, dev, res, slideMode, autopilot, seed
+-- opts: dev, res, profile, humans (slots), heats, difficulty, tieBreak, seed, track,
+--       slideMode, ffwd (ticks), stop (state name), demo
 function Game.new(opts)
   local self = setmetatable({}, Game)
   self.opts = opts
@@ -31,41 +36,52 @@ function Game.new(opts)
   self.profileIds = { "arcade", "simulation" }
   self.timeScale = 1
   self.paused = false
+  self.pauseReason = nil
   self.stepOnce = false
-  self.autopilot = opts.autopilot or false
+  self.autopilot = false
   self.postEnabled = true
-  self.heartbeat = love.system.getOS() == "Web" -- console log for the browser smoke test
   self.acc = 0
-  self:setProfile(opts.profile or "arcade", opts.slideMode)
+  self.screenTime = 0
+  self.prevPressed = true
+  self.trackBuilt = Track.build(self.trackDef)
+  self:newSession(opts.profile or "arcade")
   self:setResolution(opts.res or "640x512")
-  self:reset()
+  if opts.ffwd then self:fastForward(opts.ffwd, opts.stop) end
   return self
 end
 
-function Game:setProfile(id, slideMode)
-  self.profile = Params.loadProfile(id)
+function Game:newSession(profileId)
+  local o = self.opts
+  local humans = o.humans or { 1 }
+  if o.demo then humans = {} end
   local overrides
-  if self.dev then
-    overrides = require("src.dev.tuning").load(id)
-  end
+  if self.dev then overrides = require("src.dev.tuning").load(profileId) end
+  self.session = Session.new({
+    profile = profileId, heats = o.heats or "mini", humans = humans, difficulty = o.difficulty or 0.5,
+    tieBreak = o.tieBreak, seed = o.seed or 1, track = self.trackId, overrides = overrides,
+  })
+  if o.slideMode then self.session.params.slide_mode = o.slideMode end
+  self.profile = self.session.profile
+  self.params = self.session.params
   self.baseParams = Params.build(self.profile)
-  local params = Params.build(self.profile, overrides)
-  if slideMode then params.slide_mode = slideMode end
-  self.params = params
-  if self.world then self.world.params = params end
+  self.world = self.session.heat.world
+  self.lastState = "heat"
+  if self.effects then self.effects:clear() end
+  self.acc = 0
+  -- a new competition (first start, rematch, profile change): whatever is held right now (the
+  -- button that confirmed the rematch) must be let go before it can act as a gameplay input
+  Devices.requireRelease()
 end
 
 function Game:setResolution(res)
   Screen.init(res)
   if not love.window.getFullscreen() then Screen.fitWindow() end
   self.res = res
-  self.trackBuilt = self.trackBuilt or require("src.sim.track").build(self.trackDef)
   self.layout = Layout.fit(self.trackBuilt.bounds, res)
   self:rebuildCanvases()
   self.post = Post.load(Screen.h)
 end
 
--- Canvases can be cleared when the window mode changes, so static art is rebuilt.
 function Game:rebuildCanvases()
   self.stadium = Stadium.build(self.trackBuilt, self.layout)
   self.effects = Effects.new(self.layout)
@@ -76,32 +92,133 @@ function Game:resized()
   self:rebuildCanvases()
 end
 
-function Game:reset()
-  self.world = World.new({
-    track = self.trackBuilt,
-    params = self.params,
-    seed = self.opts.seed or 1,
-    riders = { { id = "p1", color = "red", u = 0.35 } },
-  })
-  self.bot = LineBot.new({ u = 0.45 })
-  self.recording = {}
-  self.acc = 0
-  if self.effects then self.effects:clear() end
+-- Input -------------------------------------------------------------------------------------
+
+function Game:humanActions()
+  local acts = {}
+  local s = self.session
+  for slot = 1, 4 do
+    if s.human[slot] then acts[slot] = Devices.action(slot) end
+  end
+  return acts
 end
 
-function Game:inputFor(i)
-  if i == 1 and self.autopilot then return LineBot.act(self.bot, self.world, 1) end
-  return Devices.action(i)
+function Game:anyHuman()
+  for slot = 1, 4 do if self.session.human[slot] then return true end end
+  return false
+end
+
+-- Slots of humans whose gamepad has disappeared.
+function Game:lostPads()
+  local out = {}
+  for _, slot in ipairs(Devices.missing()) do
+    if self.session.human[slot] and not self.padAcknowledged then out[#out + 1] = slot end
+  end
+  return out
+end
+
+-- Simulation ---------------------------------------------------------------------------------
+
+function Game:startedHeat()
+  self.world = self.session.heat.world
+  if self.effects then self.effects:clear() end
+  self.acc = 0
+  -- the next heat begins with the button that dismissed the standings possibly still down
+  Devices.requireRelease()
+end
+
+-- A pause ends before the tape rises: the button that resumed (or was held meanwhile) must not
+-- turn into a start input. During the race itself nothing is latched: a rider keeps the throttle.
+function Game:resumedFromPause()
+  local phase = self.session.heat.phase
+  if phase == "grid" or phase == "ready" or phase == "tape" then Devices.requireRelease() end
 end
 
 function Game:simStep()
-  local inputs = { self:inputFor(1) }
-  self.recording[#self.recording + 1] = Actions.encode(inputs[1])
-  World.step(self.world, inputs)
-  self.effects:tick(self.world, World.DT)
+  local s = self.session
+  local events = Session.step(s, self:humanActions())
+  self.effects:tick(s.heat.world, World.DT)
+  return events
+end
+
+function Game:fastForward(ticks, stop)
+  local s = self.session
+  local n = 0
+  while n < ticks do
+    if s.state == stop then break end
+    if s.state == "heat" then
+      Session.step(s, nil)
+      n = n + 1
+    else
+      Session.advance(s)
+      if s.state == "heat" then self:startedHeat() end
+    end
+  end
+  self.world = s.heat.world
+  self.lastState = s.state
+  self.screenTime = stop and 0 or 5
+end
+
+function Game:enterState(state)
+  self.screenTime = 0
+  self.lastState = state
+end
+
+-- Screens advance on a fresh button press from any player (or automatically with no humans).
+function Game:updateScreens(dt)
+  local s = self.session
+  self.screenTime = self.screenTime + dt
+  local pressed = Devices.anyPressed()
+  local edge = pressed and not self.prevPressed
+  self.prevPressed = pressed
+  if self.screenTime < MIN_SCREEN_TIME then return end
+  local auto = not self:anyHuman() and self.screenTime > 3.5
+  if edge or auto then
+    if s.state == "final" then
+      if auto then return end -- demo stays on the final table
+      self:newSession(s.profileId)
+      self:startedHeat()
+      return
+    end
+    local before = s.state
+    Session.advance(s)
+    if before == "standings" then self:startedHeat() end
+    self:enterState(s.state)
+  end
+end
+
+function Game:updatePauseState()
+  -- controller lost: pause until it is back, or let the AI take over (Enter)
+  local lost = self:lostPads()
+  if #lost > 0 then
+    self.paused, self.pauseReason, self.lostSlots = true, "controller", lost
+    return true
+  elseif self.pauseReason == "controller" then
+    self.paused, self.pauseReason = false, nil
+    self:resumedFromPause()
+  end
+  return self.paused
 end
 
 function Game:update(dt)
+  local s = self.session
+  Devices.update() -- ends a release latch as soon as its button is let go, on any screen
+  if s.state ~= self.lastState then self:enterState(s.state) end
+  if s.state ~= "heat" then
+    self:updateScreens(dt)
+    return
+  end
+  if self.pauseReason == "focus" then
+    -- resume with a fresh button press once the window is back
+    local pressed = Devices.anyPressed()
+    if self.focused ~= false and pressed and not self.prevPressed then
+      self.paused, self.pauseReason = false, nil
+      self:resumedFromPause()
+    end
+    self.prevPressed = pressed
+    return
+  end
+  if self.pauseReason ~= "dev" and self:updatePauseState() then return end
   if self.paused then
     if self.stepOnce then
       self.stepOnce = false
@@ -111,47 +228,91 @@ function Game:update(dt)
     return
   end
   self.acc = self.acc + math.min(dt, MAX_FRAME) * self.timeScale
-  while self.acc >= World.DT do
+  local guard = 0
+  while self.acc >= World.DT and s.state == "heat" and guard < 60 do
     self:simStep()
     self.acc = self.acc - World.DT
+    guard = guard + 1
   end
-  if self.heartbeat and self.world.tick % (World.HZ * 2) == 0 and self.world.tick ~= self.lastBeat then
-    self.lastBeat = self.world.tick
-    local b = self.world.riders[1].bike
-    print(string.format("[speedway] tick=%d speed=%.2f s=%.1f fps=%d", self.world.tick, b.speed, b.s,
-      love.timer.getFPS()))
+  if s.state ~= "heat" then self:enterState(s.state) end
+end
+
+function Game:focus(f)
+  self.focused = f
+  Devices.setFocus(f)
+  if not f and self.session.state == "heat" and self:anyHuman() and not self.paused then
+    self.paused, self.pauseReason = true, "focus"
   end
 end
 
-function Game:draw()
+-- Drawing ----------------------------------------------------------------------------------------
+
+function Game:drawRace(alpha)
   local L = self.layout
-  local alpha = self.paused and 1 or (self.acc / World.DT)
-  Screen.begin()
+  local s = self.session
+  local heat = s.heat
   love.graphics.setColor(1, 1, 1)
   love.graphics.draw(self.stadium, 0, 0)
   self.effects:drawMarks()
   local dirt = self.trackDef.visual and self.trackDef.visual.dirt_outside or { 0.62, 0.44, 0.29 }
   self.effects:drawDust(dirt)
-  for _, rider in ipairs(self.world.riders) do
-    Bikes.draw(L, rider, alpha, self.params)
+  RaceView.drawGates(L, heat)
+  -- draw lying bikes first so riders pass over them
+  for i, hr in ipairs(heat.riders) do
+    local rr = heat.world.riders[i]
+    if not rr.out and rr.fall then
+      Bikes.draw(L, { bike = rr.bike, color = hr.color, fall = rr.fall, ghost = rr.ghost }, alpha, self.params)
+    end
   end
+  for i, hr in ipairs(heat.riders) do
+    local rr = heat.world.riders[i]
+    if not rr.out and not rr.fall then
+      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, alpha, self.params)
+    end
+  end
+  RaceView.drawTape(L, heat)
   if self.dev and require("src.dev.overlay").showTelemetry then
-    for _, rider in ipairs(self.world.riders) do Bikes.drawVectors(L, rider, alpha) end
+    for _, rider in ipairs(heat.world.riders) do Bikes.drawVectors(L, rider, alpha) end
   end
-  Hud.draw(L, self.world, {
-    profileId = self.profile.id, profileName = self.profile.name, speedScale = self.speedScale,
-    hint = "<> STEER  A THROTTLE  B SLIDE" .. (self.dev and "   R RESET" or ""),
-    banner = self.paused and "PAUSED" or nil,
-  })
+  local banner
+  if self.paused then
+    if self.pauseReason == "focus" then banner = "PAUSED - PRESS A"
+    elseif self.pauseReason == "controller" then banner = "CONTROLLER LOST" else banner = "PAUSED" end
+  end
+  RaceView.drawOverlay(L, heat, alpha, { banner = banner })
+  RaceView.drawBars(L, s, { hint = self.hint })
+  if self.pauseReason == "controller" then
+    local names = {}
+    for _, slot in ipairs(self.lostSlots or {}) do names[#names + 1] = "P" .. slot end
+    PixelFont.printCentered(table.concat(names, " ") .. ": RECONNECT THE PAD, OR PRESS ENTER (AI TAKES OVER)",
+      L.w / 2, L.oy + 78, { 1, 0.85, 0.25, 1 }, 1)
+  end
+end
+
+function Game:draw()
+  local s = self.session
+  local L = self.layout
+  local alpha = (self.paused or s.state ~= "heat") and 1 or (self.acc / World.DT)
+  Screen.begin()
+  love.graphics.setColor(1, 1, 1)
+  self:drawRace(alpha)
+  if s.state == "result" then
+    Screens.heatResult(L, s, self:anyHuman())
+  elseif s.state == "standings" then
+    Screens.standings(L, s, false, self:anyHuman())
+  elseif s.state == "final" then
+    Screens.standings(L, s, true, self:anyHuman())
+  end
   Screen.finish(self.postEnabled and self.post or nil)
   if self.dev then require("src.dev.overlay").draw(self) end
 end
 
+-- Dev & keys ---------------------------------------------------------------------------------------
+
 function Game:cycleProfile()
   local idx = 1
   for i, id in ipairs(self.profileIds) do if id == self.profile.id then idx = i end end
-  local nextId = self.profileIds[idx % #self.profileIds + 1]
-  self:setProfile(nextId, self.params.slide_mode)
+  self:newSession(self.profileIds[idx % #self.profileIds + 1])
 end
 
 function Game:cycleSlideMode()
@@ -161,18 +322,6 @@ function Game:cycleSlideMode()
   self.params.slide_mode = modes[idx % #modes + 1]
 end
 
-function Game:saveReplay()
-  local data = {
-    version = 1, track = self.trackId, profile = self.profile.id, seed = self.opts.seed or 1,
-    params = self.params, inputs = Actions.packStream(self.recording),
-    final = serialize.hash(serialize.dump(World.snapshot(self.world))), ticks = self.world.tick,
-  }
-  love.filesystem.createDirectory("replays")
-  local name = "replays/last.lua"
-  love.filesystem.write(name, "return " .. serialize.dump(data) .. "\n")
-  return love.filesystem.getSaveDirectory() .. "/" .. name
-end
-
 function Game:keypressed(key)
   if key == "escape" then love.event.quit() return end
   if key == "f11" or (key == "return" and love.keyboard.isDown("lalt", "ralt")) then
@@ -180,29 +329,35 @@ function Game:keypressed(key)
     self:resized()
     return
   end
-  if key == "r" then self:reset() return end
+  if key == "return" and self.pauseReason == "controller" then
+    for _, slot in ipairs(self.lostSlots or {}) do Session.handOverToAI(self.session, slot) end
+    self.paused, self.pauseReason = false, nil
+    self:resumedFromPause()
+    return
+  end
   if not self.dev then return end
   local Overlay = require("src.dev.overlay")
   if Overlay.keypressed(self, key) then return end
   if key == "f3" then self.timeScale = (self.timeScale < 1) and 1 or 0.25
-  elseif key == "f4" then self.autopilot = not self.autopilot
+  elseif key == "f4" then Session.handOverToAI(self.session, 1)
   elseif key == "f5" then print("tuning saved to " .. require("src.dev.tuning").save(self.profile, self.params))
   elseif key == "f6" then self:cycleProfile()
   elseif key == "f7" then self:cycleSlideMode()
-  elseif key == "f8" then
-    self:setResolution(self.res == "640x512" and "512x384" or "640x512")
-  elseif key == "f9" then print("replay saved to " .. self:saveReplay())
+  elseif key == "f8" then self:setResolution(self.res == "640x512" and "512x384" or "640x512")
   elseif key == "f10" then self.postEnabled = not self.postEnabled
-  elseif key == "p" then self.paused = not self.paused
-  elseif key == "n" then self.stepOnce = true
+  elseif key == "p" then
+    self.paused = not self.paused
+    self.pauseReason = self.paused and "dev" or nil
+  elseif key == "." then self.stepOnce = true
+  elseif key == "r" then self:newSession(self.profile.id)
   end
 end
 
-function Game:gamepadpressed(_, button)
-  if button == "back" or button == "start" then self:reset() end
-end
+function Game:gamepadpressed() end
 
--- expose for tooling
-Game.Bike = Bike
+function Game:joystickAdded(j) Devices.joystickAdded(j) end
+function Game:joystickRemoved(j) Devices.joystickRemoved(j) end
+
+Game.Heat = Heat
 
 return Game

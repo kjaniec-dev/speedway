@@ -47,7 +47,7 @@ Environment: HeadlessChrome 159, WebGL via ANGLE + SwiftShader (software renderi
 - **Window sizing:** the page owns the canvas size, so `Screen.fitWindow` does nothing
   on the Web.
 - **love.js has effectively one maintainer.** The Lua↔JavaScript bridge to the future
-  company framework is the main unknown, deferred to G6.
+  company framework is the main unknown, deferred to G5.
 
 ## Determinism note
 

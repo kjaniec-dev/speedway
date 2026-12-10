@@ -61,7 +61,7 @@ return function(T)
 
     it("default bindings give every player a joystick and two buttons", function()
       local b = require("config.bindings")
-      expect.truthy(#b.players >= 2)
+      expect.eq(#b.players, 4)
       for i, p in ipairs(b.players) do
         for _, c in ipairs({ "left", "right", "up", "down", "a", "b" }) do
           expect.truthy(p.keys[c] and #p.keys[c] > 0, "player " .. i .. " " .. c)

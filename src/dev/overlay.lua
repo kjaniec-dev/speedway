@@ -53,7 +53,7 @@ function Overlay.draw(game)
     end
     lines[#lines + 1] = table.concat(sec, "  ")
     lines[#lines + 1] = string.format("fps %d   tick %d   %s", love.timer.getFPS(), world.tick,
-      game.paused and "PAUSED (N = step)" or (game.timeScale < 1 and "SLOW-MO" or ""))
+      game.paused and "PAUSED (. = step)" or (game.timeScale < 1 and "SLOW-MO" or ""))
     local w = 470
     local y0 = love.graphics.getHeight() - (#lines * lh + 10) - lh - 14
     panel(8, y0, w, #lines * lh + 10)

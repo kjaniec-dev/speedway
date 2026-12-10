@@ -75,7 +75,15 @@ local FILES = {
   "tests.test_bike",
   "tests.test_laps",
   "tests.test_input",
+  "tests.test_router",
   "tests.test_sim",
+  "tests.test_contact",
+  "tests.test_heat",
+  "tests.test_referee",
+  "tests.test_competition",
+  "tests.test_session",
+  "tests.test_lifecycle",
+  "tests.test_carryover",
   "tests.test_baseline",
 }
 

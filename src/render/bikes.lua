@@ -28,6 +28,13 @@ end
 
 local function rect(x, y, w, h) love.graphics.rectangle("fill", x, y, w, h) end
 
+-- love.graphics.setColor that multiplies in the current bike opacity (ghost bikes)
+local opacity = 1
+local function setColor(r, g, b, a)
+  if type(r) == "table" then r, g, b, a = r[1], r[2], r[3], r[4] end
+  love.graphics.setColor(r, g, b, (a or 1) * opacity)
+end
+
 function Bikes.draw(L, rider, alpha, params)
   local b = rider.bike
   local x, y, h = Bikes.pose(b, alpha)
@@ -36,13 +43,16 @@ function Bikes.draw(L, rider, alpha, params)
   local a, rr = params.cg_front, params.cg_rear
   local lean = b.lean or 0
   local helmet = Bikes.HELMETS[rider.color] or Bikes.HELMETS.red
+  local fallen = rider.fall ~= nil
+  opacity = (rider.ghost and not fallen) and 0.5 or 1
+  if fallen and rider.fall.up then opacity = 0.6 end
 
   -- shadow (sun from upper left)
   love.graphics.push()
   love.graphics.translate(sx + 2, sy + 2)
   love.graphics.rotate(-h)
   love.graphics.scale(k, k)
-  love.graphics.setColor(0, 0, 0, 0.32)
+  setColor(0, 0, 0, 0.32)
   love.graphics.ellipse("fill", -0.05, 0, 0.95, 0.32)
   love.graphics.pop()
 
@@ -53,41 +63,43 @@ function Bikes.draw(L, rider, alpha, params)
   -- local frame: +x forward, +y = rider's RIGHT on screen (world left is -y here)
 
   -- rear tyre
-  love.graphics.setColor(0.08, 0.08, 0.09)
+  setColor(0.08, 0.08, 0.09)
   rect(-rr - 0.32, -0.09, 0.62, 0.18)
   -- frame & engine
-  love.graphics.setColor(0.55, 0.57, 0.6)
+  setColor(0.55, 0.57, 0.6)
   rect(-rr, -0.06, a + rr - 0.1, 0.12)
-  love.graphics.setColor(0.75, 0.2, 0.1)
+  setColor(0.75, 0.2, 0.1)
   rect(-0.15, -0.09, 0.3, 0.18) -- engine/tank block
   -- front wheel at its steering angle
   love.graphics.push()
   love.graphics.translate(a, 0)
   love.graphics.rotate(-(b.steerAngle or 0))
-  love.graphics.setColor(0.1, 0.1, 0.11)
+  setColor(0.1, 0.1, 0.11)
   rect(-0.26, -0.06, 0.52, 0.12)
-  love.graphics.setColor(0.8, 0.8, 0.82)
+  setColor(0.8, 0.8, 0.82)
   rect(-0.05, -0.3, 0.07, 0.6) -- handlebar
   love.graphics.pop()
 
-  -- rider: body shifted towards the inside of the turn (world left = local -y)
+  -- rider: body shifted towards the inside of the turn (world left = local -y); a fallen
+  -- rider lies beside the bike
   local off = -lean * 0.45
-  love.graphics.setColor(0.12, 0.12, 0.14)
+  if fallen then off = 0.55 end
+  setColor(0.12, 0.12, 0.14)
   love.graphics.ellipse("fill", -0.12, off * 0.6, 0.3, 0.26) -- torso/kevlars
-  love.graphics.setColor(helmet[1] * 0.55, helmet[2] * 0.55, helmet[3] * 0.55)
+  setColor(helmet[1] * 0.55, helmet[2] * 0.55, helmet[3] * 0.55)
   love.graphics.ellipse("fill", -0.12, off * 0.6, 0.22, 0.2) -- race bib in team colour
   -- left foot out while sliding
   if b.sliding then
-    love.graphics.setColor(0.65, 0.65, 0.7)
+    setColor(0.65, 0.65, 0.7)
     love.graphics.ellipse("fill", 0.35, -0.42, 0.14, 0.07)
   end
   -- helmet with dark outline for contrast
   local hx, hy = 0.18, off
-  love.graphics.setColor(0.05, 0.05, 0.05)
+  setColor(0.05, 0.05, 0.05)
   love.graphics.circle("fill", hx, hy, 0.21)
-  love.graphics.setColor(helmet)
+  setColor(helmet)
   love.graphics.circle("fill", hx, hy, 0.17)
-  love.graphics.setColor(1, 1, 1, 0.5)
+  setColor(1, 1, 1, 0.5)
   love.graphics.circle("fill", hx - 0.04, hy - 0.05, 0.05)
   love.graphics.pop()
 end

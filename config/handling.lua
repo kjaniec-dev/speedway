@@ -63,4 +63,21 @@ return {
   { "fence_restitution", 0.25,  0.05,  "fence bounce" },
   { "fence_friction",    0.35,  0.05,  "fence scrub" },
   { "fence_yaw_keep",    0.4,   0.05,  "yaw rate kept after fence hit" },
+
+  -- standing start (G1): clutch + revs while holding B, launch factor on release
+  { "rev_rise",          1.3,   0.1,   "engine revs gained per s while A held on the clutch" },
+  { "rev_fall",          1.8,   0.1,   "engine revs lost per s when A is released on the clutch" },
+  { "launch_lo",         0.62,  0.02,  "revs where the launch sweet spot begins" },
+  { "launch_hi",         0.95,  0.02,  "revs where the launch sweet spot ends" },
+  { "launch_cold",       0.82,  0.02,  "launch factor with no revs (A pressed after release)" },
+  { "launch_limiter",    0.9,   0.02,  "launch factor sitting on the rev limiter (wheelspin)" },
+  { "launch_auto",       0.93,  0.02,  "launch factor of the Arcade automatic launch (A only)" },
+  { "launch_time",       1.4,   0.1,   "seconds the launch factor fades out over" },
+
+  -- rider-rider contact (capsule from rear to front axle)
+  { "contact_radius",    0.32,  0.02,  "capsule radius of a bike" },
+  { "contact_restitution", 0.2, 0.05,  "bounce of rider-rider contact" },
+  { "contact_friction",  0.25,  0.05,  "tangential friction of rider-rider contact" },
+  { "contact_yaw",       0.5,   0.05,  "share of the contact torque applied to the bikes" },
+  { "contact_wobble",    0.35,  0.05,  "rear grip lost at full wobble (after contact)" },
 }

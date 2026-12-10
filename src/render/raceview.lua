@@ -1,21 +1,19 @@
--- Race presentation (temporary G1 visuals; the real art arrives in G2): start tape and
--- gates, rider tags, start lights / flags, live leaderboard in the infield, referee
--- banners and the pre-start instructions. LÖVE-dependent.
+-- Race presentation (G2): start tape and gates, rider tags, the start gantry with lamps and
+-- flags, position cards in the top bar, referee banners, pre-start hints. Reads the heat only.
+-- LÖVE-dependent.
 local Layout = require("src.render.layout")
 local PixelFont = require("src.render.pixelfont")
 local Bikes = require("src.render.bikes")
+local Ui = require("src.render.ui")
 local Track = require("src.sim.track")
 local World = require("src.sim.world")
 local Heat = require("src.sim.heat")
 
 local RaceView = {}
 
-local WHITE = { 1, 1, 1, 1 }
-local DIM = { 0.72, 0.74, 0.8, 1 }
-local YELLOW = { 1, 0.85, 0.25, 1 }
-local RED = { 1, 0.3, 0.25, 1 }
-local GREEN = { 0.35, 1, 0.45, 1 }
-local CYAN = { 0.45, 0.9, 1, 1 }
+local floor, min, max, sin = math.floor, math.min, math.max, math.sin
+local WHITE, DIM, YELLOW, RED, GREEN, CYAN, GOLD = Ui.WHITE, Ui.DIM, Ui.YELLOW, Ui.RED, Ui.GREEN, Ui.CYAN, Ui.GOLD
+local rect = Ui.rect
 
 local DECISION_COLORS = {
   FALSE_START = RED, TAPE_CONTACT = RED, EXCLUDED = RED, WRONG_WAY = RED, CUTTING = YELLOW,
@@ -23,13 +21,13 @@ local DECISION_COLORS = {
   RESTART = CYAN, RACING_INCIDENT = DIM, REPOSITION = CYAN,
 }
 
-local function fmtTime(t)
-  if not t then return "--.--" end
-  return string.format("%.2f", t)
-end
-
 local function helmetColor(name)
   return Bikes.HELMETS[name] or WHITE
+end
+
+local function clockText(t)
+  local m = floor(t / 60)
+  return string.format("%d:%04.1f", m, t - m * 60)
 end
 
 -- World -> screen helpers for the start line ------------------------------------------------
@@ -46,25 +44,36 @@ local function startLine(heat, L)
   return sx1, sy1, sx2, sy2
 end
 
--- Tape: a taut line across the track at the start line that lifts away to the outside.
+-- Tape: a taut tape across the track at the start line that lifts away to the outside.
 function RaceView.drawTape(L, heat)
   local t = heat.tape
   local sx1, sy1, sx2, sy2 = startLine(heat, L)
   local progress = 0
   if t.state == "rising" then progress = math.min(1, t.t / heat.rules.start.tape_rise) end
   if t.state == "up" then return end
-  -- the tape retracts from the inside towards the outer fence
   local ax, ay = sx1 + (sx2 - sx1) * progress, sy1 + (sy2 - sy1) * progress
-  love.graphics.setLineWidth(2)
-  love.graphics.setColor(1, 0.78, 0.15, 0.95)
-  love.graphics.line(ax, ay, sx2, sy2)
-  love.graphics.setColor(0.25, 0.2, 0.05, 0.8)
+  -- tape shadow, then the yellow/black striped tape itself, with a slight sag while it rises
   love.graphics.setLineWidth(1)
-  love.graphics.line(ax, ay + 2, sx2, sy2 + 2)
-  -- tape posts
-  love.graphics.setColor(0.9, 0.9, 0.9, 1)
-  love.graphics.rectangle("fill", sx2 - 1, sy2 - 2, 3, 5)
-  love.graphics.rectangle("fill", sx1 - 1, sy1 - 2, 3, 5)
+  love.graphics.setColor(0, 0, 0, 0.28)
+  love.graphics.line(ax + 2, ay + 3, sx2 + 2, sy2 + 3)
+  local len = math.max(1, math.sqrt((sx2 - ax) ^ 2 + (sy2 - ay) ^ 2))
+  local steps = floor(len / 3)
+  for i = 0, steps do
+    local f = i / math.max(1, steps)
+    local px, py = ax + (sx2 - ax) * f, ay + (sy2 - ay) * f
+    local sag = (t.state == "rising") and sin(f * 3.14159) * 3 * progress or 0
+    if i % 2 == 0 then
+      love.graphics.setColor(1, 0.82, 0.16, 0.97)
+    else
+      love.graphics.setColor(0.12, 0.1, 0.06, 0.95)
+    end
+    rect(px, py - sag, 3, 2)
+  end
+  -- posts
+  love.graphics.setColor(0.85, 0.87, 0.92, 1)
+  rect(sx2 - 1, sy2 - 3, 3, 6)
+  love.graphics.setColor(0.2, 0.22, 0.28, 1)
+  rect(sx2 - 1, sy2 + 2, 3, 1)
 end
 
 -- Gate numbers on the grid before the start.
@@ -76,39 +85,67 @@ function RaceView.drawGates(L, heat)
   for g = 1, 4 do
     local x, y = Track.pointAt(tr, tr.length - 3.4 - (4 - g) * stagger, w * (g - 0.5) / 4)
     local sx, sy = Layout.toScreen(L, x, y)
-    PixelFont.printCentered(tostring(g), sx, sy + 14, DIM, 1, false)
+    -- painted gate box
+    love.graphics.setColor(1, 1, 1, 0.22)
+    rect(sx - 8, sy + 9, 16, 1)
+    PixelFont.printCentered(tostring(g), sx, sy + 12, { 1, 1, 1, 0.5 }, 1, false)
   end
 end
 
--- Small tag above each rider: helmet colour + slot number (+ underline for humans).
+-- Position tag above each rider: helmet-colour plate with the position, a pointer to the rider,
+-- and a white frame for humans.
 function RaceView.drawTags(L, heat, alpha)
+  local lift = floor(Bikes.pxPerMetre() * 1.45)
   for i, hr in ipairs(heat.riders) do
     local rr = heat.world.riders[i]
     if not rr.out then
       local x, y = Bikes.pose(rr.bike, alpha)
       local sx, sy = Layout.toScreen(L, x, y)
-      local c = helmetColor(hr.color)
+      sx, sy = floor(sx + 0.5), floor(sy + 0.5)
       local pos = Heat.positionOf(heat, i)
       local label = (hr.finished and "F" or "") .. tostring(pos or "-")
-      local tx, ty = math.floor(sx - 6), math.floor(sy - 22)
-      love.graphics.setColor(0, 0, 0, 0.6)
-      love.graphics.rectangle("fill", tx - 1, ty - 1, 13, 10)
-      love.graphics.setColor(c)
-      love.graphics.rectangle("fill", tx, ty, 11, 8)
-      local dark = (hr.color == "white" or hr.color == "yellow")
-      PixelFont.print(label, tx + 2, ty + 1, dark and { 0.1, 0.1, 0.1, 1 } or WHITE, 1, false)
+      local w = #label > 1 and 15 or 11
+      local tx, ty = sx - floor(w / 2), sy - lift - 11
+      local c = helmetColor(hr.color)
       if hr.human then
-        love.graphics.setColor(WHITE)
-        love.graphics.rectangle("fill", tx, ty + 9, 11, 1)
+        love.graphics.setColor(1, 1, 1, 0.95)
+        rect(tx - 2, ty - 2, w + 4, 13)
       end
-      if rr.fall then
-        PixelFont.printCentered("!", sx, sy - 34, RED, 2)
+      Ui.chip(tx, ty, w, 9, hr.color, label)
+      love.graphics.setColor(0, 0, 0, 0.8)
+      rect(sx - 1, ty + 10, 3, 1)
+      rect(sx, ty + 11, 1, 1)
+      love.graphics.setColor(c[1], c[2], c[3], 1)
+      rect(sx, ty + 10, 1, 1)
+      if rr.fall and floor(love.timer.getTime() * 4) % 2 == 0 then
+        PixelFont.outlinedCentered("!", sx, ty - 12, RED, 2)
       end
     end
   end
 end
 
--- Start lights and flag, centred near the top of the infield.
+-- Flag drawing: a short waving cloth on a pole ----------------------------------------------------
+local function drawFlag(x, y, w, h, kind)
+  local t = love.timer.getTime()
+  love.graphics.setColor(0.85, 0.87, 0.92, 1)
+  rect(x, y - 2, 2, h + 8) -- pole
+  for col = 0, w - 1 do
+    local wave = floor(sin(t * 7 + col * 0.55) * 1.6 + 0.5)
+    for row = 0, h - 1 do
+      local c
+      if kind == "chequer" then
+        c = (floor(col / 3) + floor(row / 3)) % 2 == 0 and { 0.97, 0.97, 0.97 } or { 0.07, 0.07, 0.09 }
+      else
+        c = { 1, 0.84, 0.1 }
+        if row == 0 or row == h - 1 then c = { 0.75, 0.55, 0.05 } end
+      end
+      love.graphics.setColor(c[1], c[2], c[3], 1)
+      rect(x + 2 + col, y + row + wave, 1, 1)
+    end
+  end
+end
+
+-- Start gantry (lamps + status text + flags), centred near the top of the infield.
 function RaceView.drawSignals(heat, cx, y)
   local phase = heat.phase
   local on = { false, false, false } -- red, yellow, green lamps
@@ -118,66 +155,88 @@ function RaceView.drawSignals(heat, cx, y)
   elseif phase == "ready" then on[1], label, col = true, "READY", RED
   elseif phase == "tape" then on[1], label, col = true, "READY", RED
   elseif phase == "racing" then
-    if heat.flag == "green" then on[3], label, col = true, "GO", GREEN
+    if heat.flag == "green" then on[3], label, col = true, "GO!", GREEN
     elseif heat.flag == "yellow" then on[2], label, col = true, "LAST LAP", YELLOW end
   elseif phase == "finishing" then label, col = "CHEQUERED FLAG", WHITE
   elseif phase == "stopped" then on[1], label, col = true, "RACE STOPPED", RED
   elseif phase == "done" then label, col = "FINISHED", WHITE end
-  local lamps = { { 1, 0.15, 0.12 }, { 1, 0.8, 0.1 }, { 0.2, 1, 0.3 } }
+  -- gantry housing with bevel
+  love.graphics.setColor(0, 0, 0, 0.35)
+  rect(cx - 25, y + 3, 52, 18)
+  love.graphics.setColor(0.1, 0.11, 0.16, 1)
+  rect(cx - 26, y, 52, 18)
+  love.graphics.setColor(0.32, 0.35, 0.45, 1)
+  rect(cx - 26, y, 52, 1)
+  rect(cx - 26, y, 1, 18)
+  love.graphics.setColor(0.03, 0.03, 0.06, 1)
+  rect(cx - 26, y + 17, 52, 1)
+  local lamps = { { 1, 0.16, 0.12 }, { 1, 0.82, 0.12 }, { 0.2, 1, 0.3 } }
   for k = 1, 3 do
     local c = lamps[k]
-    love.graphics.setColor(0, 0, 0, 0.7)
-    love.graphics.circle("fill", cx - 14 + (k - 1) * 14, y + 5, 6)
-    local lit = on[k] and 1 or 0.22
-    love.graphics.setColor(c[1] * lit, c[2] * lit, c[3] * lit, 1)
-    love.graphics.circle("fill", cx - 14 + (k - 1) * 14, y + 5, 4.5)
-  end
-  if phase == "finishing" or phase == "done" then
-    for k = 0, 5 do -- chequered strip
-      for r = 0, 1 do
-        local v = ((k + r) % 2 == 0) and 1 or 0.1
-        love.graphics.setColor(v, v, v, 1)
-        love.graphics.rectangle("fill", cx + 30 + k * 4, y + 1 + r * 4, 4, 4)
-      end
+    local lx = cx - 16 + (k - 1) * 16
+    love.graphics.setColor(0, 0, 0, 1)
+    rect(lx - 5, y + 4, 10, 10)
+    if on[k] then
+      love.graphics.setBlendMode("add")
+      love.graphics.setColor(c[1], c[2], c[3], 0.28)
+      rect(lx - 8, y + 1, 16, 16)
+      love.graphics.setColor(c[1], c[2], c[3], 0.25)
+      rect(lx - 6, y + 3, 12, 12)
+      love.graphics.setBlendMode("alpha")
+      love.graphics.setColor(c[1], c[2], c[3], 1)
+      rect(lx - 4, y + 5, 8, 8)
+      love.graphics.setColor(1, 1, 1, 0.8)
+      rect(lx - 3, y + 6, 3, 2)
+    else
+      love.graphics.setColor(c[1] * 0.22, c[2] * 0.22, c[3] * 0.22, 1)
+      rect(lx - 4, y + 5, 8, 8)
+      love.graphics.setColor(1, 1, 1, 0.1)
+      rect(lx - 3, y + 6, 3, 2)
     end
   end
-  PixelFont.printCentered(label, cx, y + 14, col, 1)
+  PixelFont.outlinedCentered(label, cx, y + 22, col, 1)
+  if heat.flag == "yellow" and phase == "racing" then drawFlag(cx + 40, y - 2, 16, 11, "yellow") end
+  if phase == "finishing" or phase == "done" then drawFlag(cx + 40, y - 2, 18, 12, "chequer") end
 end
 
--- Live leaderboard (and results order after the finish) in the infield.
-function RaceView.drawBoard(heat, cx, y)
+-- Position cards in the top bar: helmet chip with the position, name, lap and cumulative points.
+function RaceView.drawCards(L, session, heat)
   local order = Heat.order(heat)
   local rows = {}
   for pos, i in ipairs(order) do rows[#rows + 1] = { pos = pos, i = i } end
   for i, hr in ipairs(heat.riders) do
     if hr.excluded then rows[#rows + 1] = { pos = nil, i = i } end
   end
-  local lead = order[1] and heat.world.riders[order[1]].dist or 0
-  local x0 = cx - 100
+  local big = L.w >= 640
+  local x0 = big and 100 or 84
+  local avail = L.w - x0 - (big and 92 or 78)
+  local cw = floor(avail / 4)
+  local ch = L.hudTop - 6
   for r, row in ipairs(rows) do
     local hr = heat.riders[row.i]
     local rr = heat.world.riders[row.i]
-    local yy = y + (r - 1) * 11
-    local c = helmetColor(hr.color)
-    love.graphics.setColor(0, 0, 0, 0.5)
-    love.graphics.rectangle("fill", x0 - 3, yy - 1, 206, 10)
-    love.graphics.setColor(c)
-    love.graphics.rectangle("fill", x0, yy, 8, 8)
-    PixelFont.print(row.pos and tostring(row.pos) or "-", x0 + 12, yy, WHITE, 1, false)
-    local name = hr.name
-    PixelFont.print(name .. (hr.human and "*" or ""), x0 + 24, yy, WHITE, 1, false)
-    local info
-    local icol = DIM
+    local x = x0 + (r - 1) * cw
+    Ui.panel(x, 2, cw - 3, ch, 0.78)
+    Ui.chip(x + 2, 4, big and 14 or 12, ch - 4, hr.color, row.pos and tostring(row.pos) or "-", big and 2 or 1)
+    local tx = x + (big and 20 or 17)
+    local name = hr.name .. (hr.human and "*" or "")
+    PixelFont.print(name, tx, 4, WHITE, 1, false)
+    local info, icol
     if hr.excluded then info, icol = "EXCLUDED", RED
-    elseif hr.finished then info, icol = "FIN " .. fmtTime(hr.finishTime), GREEN
+    elseif hr.finished then info, icol = "FINISHED", GREEN
     elseif rr.fall then info, icol = "DOWN", RED
+    else info, icol = "LAP " .. min(heat.laps, Heat.lapOf(heat, row.i)) .. "/" .. heat.laps, DIM end
+    if big then
+      PixelFont.print(info, tx, 14, icol, 1, false)
+      local pts = tostring(session.comp.points[row.i] or 0) .. "P"
+      PixelFont.print(pts, x + cw - 6 - PixelFont.width(pts), 14, GOLD, 1, false)
+      if hr.penalty > 0 then
+        local pen = "+" .. hr.penalty .. "S"
+        PixelFont.print(pen, x + cw - 6 - PixelFont.width(pen), 4, YELLOW, 1, false)
+      end
     else
-      local gap = lead - rr.dist
-      info = "L" .. Heat.lapOf(heat, row.i) .. "/" .. heat.laps
-      if row.pos and row.pos > 1 then info = info .. string.format(" -%.1fM", gap) end
+      PixelFont.print(info, tx, 12, icol, 1, false)
     end
-    PixelFont.print(info, x0 + 84, yy, icol, 1, false)
-    if hr.penalty > 0 then PixelFont.print("+" .. hr.penalty .. "S", x0 + 176, yy, YELLOW, 1, false) end
   end
 end
 
@@ -196,31 +255,32 @@ local function startHint(heat, human)
   return nil
 end
 
-function RaceView.drawBanners(L, heat, y)
-  -- newest decisions of the last few seconds, on a dark strip so the text stays readable
+-- Referee decisions: the newest one as a large banner, older ones as compact lines.
+function RaceView.drawBanners(heat, cx, y)
   local shown = 0
   local now = heat.world.tick
-  local newest = heat.decisions[#heat.decisions]
-  if newest then
-    local age0 = (now - newest.tick) / World.HZ
-    if age0 < 4.5 then
-      love.graphics.setColor(0, 0, 0, 0.55 * math.min(1, (4.5 - age0)))
-      love.graphics.rectangle("fill", L.w / 2 - 190, y - 3, 380, 54)
-    end
-  end
   for k = #heat.decisions, 1, -1 do
     local d = heat.decisions[k]
     local age = (now - d.tick) / World.HZ
     if age < 4.5 and d.code ~= "CRASH" or (d.code == "CRASH" and age < 2.2) then
       local col = DECISION_COLORS[d.code] or WHITE
-      local a = math.min(1, (4.5 - age) / 1.0)
-      local c = { col[1], col[2], col[3], a }
+      local a = min(1, (4.5 - age) / 1.0)
+      -- punchy entrance: the banner grows in over a quarter of a second
+      local grow = min(1, age / 0.18)
       if shown == 0 then
-        PixelFont.printCentered(d.title or d.code, L.w / 2, y, c, 2)
-        if d.detail then PixelFont.printCentered(d.detail, L.w / 2, y + 17, { 1, 1, 1, a }, 1) end
+        local title = d.title or d.code
+        local w = max(150, PixelFont.width(title, 2) + 36)
+        local h = d.detail and 36 or 22
+        local bw = floor(w * (0.6 + 0.4 * grow))
+        love.graphics.setColor(1, 1, 1, 1)
+        Ui.banner(cx, y, bw, h, { col[1], col[2], col[3] }, a)
+        if grow > 0.7 then
+          PixelFont.outlinedCentered(title, cx, y + 4, { col[1], col[2], col[3], a }, 2)
+          if d.detail then PixelFont.printCentered(d.detail, cx, y + 24, { 1, 1, 1, a }, 1) end
+        end
       else
-        PixelFont.printCentered((d.title or d.code) .. (d.detail and (" - " .. d.detail) or ""), L.w / 2,
-          y + 31 + (shown - 1) * 10, { c[1], c[2], c[3], a * 0.8 }, 1)
+        PixelFont.outlinedCentered((d.title or d.code) .. (d.detail and (" - " .. d.detail) or ""), cx,
+          y + 42 + (shown - 1) * 11, { col[1], col[2], col[3], a * 0.85 }, 1)
       end
       shown = shown + 1
       if shown >= 3 then break end
@@ -233,15 +293,17 @@ function RaceView.drawOverlay(L, heat, alpha, opts)
   RaceView.drawTags(L, heat, alpha)
   local cx = L.w / 2
   local cy = L.oy -- world y = 0
-  RaceView.drawSignals(heat, cx, cy - 56)
-  RaceView.drawBoard(heat, cx, cy - 30)
+  RaceView.drawSignals(heat, cx, cy - 46)
   local hint
   for slot, h in ipairs(heat.riders) do
     if h.human then hint = hint or startHint(heat, slot) end
   end
-  if hint then PixelFont.printCentered(hint, cx, cy + 46, YELLOW, 1) end
-  RaceView.drawBanners(L, heat, L.hudTop + 6)
-  if opts and opts.banner then PixelFont.printCentered(opts.banner, cx, cy + 62, WHITE, 2) end
+  if hint then
+    local blink = (heat.phase ~= "racing") or (floor(love.timer.getTime() * 4) % 2 == 0)
+    if blink then PixelFont.outlinedCentered(hint, cx, cy + 38, YELLOW, 1) end
+  end
+  RaceView.drawBanners(heat, cx, cy - 4)
+  if opts and opts.banner then PixelFont.outlinedCentered(opts.banner, cx, cy + 62, WHITE, 2) end
 end
 
 local PROFILE_COLORS = {
@@ -249,35 +311,39 @@ local PROFILE_COLORS = {
   simulation = { 0.3, 0.85, 1, 1 },
 }
 
--- Top and bottom bars: heat, profile, race time, restarts, lap counts, controls.
+-- Top and bottom bars: heat, race time, position cards, profile; controls hint below.
 function RaceView.drawBars(L, session, opts)
   local heat = session.heat
-  love.graphics.setColor(0, 0, 0, 0.55)
-  love.graphics.rectangle("fill", 0, 0, L.w, L.hudTop - 4)
-  love.graphics.rectangle("fill", 0, L.h - L.hudBottom + 3, L.w, L.hudBottom - 3)
+  local big = L.w >= 640
   local pc = PROFILE_COLORS[session.profileId] or WHITE
-  love.graphics.setColor(pc)
-  love.graphics.rectangle("fill", 0, L.hudTop - 5, L.w, 1)
-  local y = 4
-  PixelFont.print("HEAT " .. session.heatNo .. "/" .. session.comp.heats, 6, y, WHITE)
-  PixelFont.print(string.format("TIME %s", heat.raceStartTick and string.format("%.1f", Heat.seconds(heat)) or "--"),
-    6, y + 10, DIM)
-  PixelFont.print("RESTARTS " .. heat.restarts .. "/" .. heat.rules.race.max_restarts, 120, y, DIM)
+  -- top bar
+  love.graphics.setColor(0.03, 0.04, 0.09, 0.92)
+  rect(0, 0, L.w, L.hudTop - 3)
+  love.graphics.setColor(pc[1], pc[2], pc[3], 1)
+  rect(0, L.hudTop - 4, L.w, 2)
+  love.graphics.setColor(1, 1, 1, 0.08)
+  rect(0, 0, L.w, 1)
+  PixelFont.print("HEAT " .. session.heatNo .. "/" .. session.comp.heats, 6, 4, GOLD, 1, false)
+  local clock = heat.raceStartTick and clockText(Heat.seconds(heat)) or "-:--.-"
+  PixelFont.print(clock, 6, big and 15 or 13, WHITE, 1, false)
+  RaceView.drawCards(L, session, heat)
+  -- profile chip (right)
   local prof = session.profile.name or session.profileId:upper()
-  PixelFont.print(prof, L.w - PixelFont.width(prof) - 6, y, pc)
-  -- lap counters of the humans (individual laps)
-  local x = 120
-  for slot, hr in ipairs(heat.riders) do
-    if hr.human then
-      local txt = string.format("P%d LAP %d/%d", slot, Heat.lapOf(heat, slot), heat.laps)
-      love.graphics.setColor(helmetColor(hr.color))
-      love.graphics.rectangle("fill", x, y + 10, 6, 7)
-      PixelFont.print(txt, x + 9, y + 10, WHITE)
-      x = x + PixelFont.width(txt) + 22
-    end
+  local pw = PixelFont.width(prof) + 10
+  love.graphics.setColor(pc[1], pc[2], pc[3], 1)
+  rect(L.w - pw - 5, 4, pw, 11)
+  PixelFont.print(prof, L.w - pw, 6, { 0.06, 0.06, 0.1, 1 }, 1, false)
+  if heat.restarts > 0 then
+    PixelFont.print("RESTART " .. heat.restarts .. "/" .. heat.rules.race.max_restarts, L.w - pw - 5 - (big and 4 or 0)
+      - PixelFont.width("RESTART 0/0"), big and 18 or 13, YELLOW, 1, false)
   end
+  -- bottom bar
+  love.graphics.setColor(0.03, 0.04, 0.09, 0.92)
+  rect(0, L.h - L.hudBottom + 3, L.w, L.hudBottom - 3)
+  love.graphics.setColor(pc[1], pc[2], pc[3], 0.9)
+  rect(0, L.h - L.hudBottom + 2, L.w, 1)
   local hint = opts and opts.hint or "<> STEER   A THROTTLE   B CLUTCH, THEN SLIDE"
-  PixelFont.printCentered(hint, L.w / 2, L.h - L.hudBottom + 3 + math.floor((L.hudBottom - 10) / 2), DIM)
+  PixelFont.printCentered(hint, L.w / 2, L.h - L.hudBottom + 3 + floor((L.hudBottom - 10) / 2), DIM, 1, false)
 end
 
 return RaceView

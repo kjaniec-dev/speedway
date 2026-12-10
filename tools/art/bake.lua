@@ -1,0 +1,202 @@
+-- Bakes the bike + rider sprite atlases used by the game.
+--   luajit tools/art/bake.lua [m|s|all]        (from the repository root)
+-- Output: assets/sprites/bike_<size>_<page>.png + assets/sprites/bike_<size>.lua (frame metadata).
+-- Everything is generated from tools/art/model.lua; the PNGs are checked in so the game (and the
+-- browser build) never needs the baker.
+package.path = "./?.lua;" .. package.path
+local Model = require("tools.art.model")
+local Render = require("tools.art.render")
+local Poses = require("tools.art.poses")
+local Palette = require("tools.art.palette")
+local PNG = require("tools.art.png")
+
+local N = 48 -- headings
+local STEERS = { -0.45, -0.30, -0.15, 0, 0.15, 0.30, 0.45 }
+local SIZES = {
+  m = { S = 17, cell = 48, shadowCell = 56 }, -- 640x512 layout
+  s = { S = 13, cell = 40, shadowCell = 46 }, -- 512x384 layout
+}
+local PAGE = 2048
+
+local function now() return os.clock() end
+
+local function packAtlas(items)
+  table.sort(items, function(a, b)
+    if a.h ~= b.h then return a.h > b.h end
+    return a.order < b.order
+  end)
+  local pages, page = {}, nil
+  local function newPage()
+    page = { w = PAGE, h = 0, x = 0, y = 0, rowH = 0, items = {} }
+    pages[#pages + 1] = page
+  end
+  newPage()
+  for _, it in ipairs(items) do
+    if it.w > 0 then
+      if page.x + it.w + 1 > PAGE then
+        page.y = page.y + page.rowH + 1
+        page.x, page.rowH = 0, 0
+      end
+      if page.y + it.h + 1 > PAGE then newPage() end
+      it.page, it.x, it.y = #pages, page.x, page.y
+      page.x = page.x + it.w + 1
+      if it.h > page.rowH then page.rowH = it.h end
+      page.h = math.max(page.h, page.y + it.h + 1)
+      page.items[#page.items + 1] = it
+    end
+  end
+  return pages
+end
+
+local function crop(rgba, cell, box)
+  local x0, y0, x1, y1 = box[1], box[2], box[3], box[4]
+  local w, h = x1 - x0 + 1, y1 - y0 + 1
+  local out = {}
+  for y = 0, h - 1 do
+    for x = 0, w - 1 do
+      local s = ((y0 + y) * cell + x0 + x) * 4
+      local d = (y * w + x) * 4
+      out[d + 1], out[d + 2], out[d + 3], out[d + 4] = rgba[s + 1], rgba[s + 2], rgba[s + 3], rgba[s + 4]
+    end
+  end
+  return out, w, h
+end
+
+local function bakeSize(id, cfg)
+  local t0 = now()
+  local S, cell, scell = cfg.S, cfg.cell, cfg.shadowCell
+  local items = {}
+  local order = 0
+  local function add(set, idx, rgba, c, box)
+    order = order + 1
+    local it = { set = set, idx = idx, order = order, w = 0, h = 0 }
+    if box then
+      local data, w, h = crop(rgba, c, box)
+      it.data, it.w, it.h = data, w, h
+      it.ox, it.oy = box[1] - c / 2, box[2] - c / 2
+    end
+    items[#items + 1] = it
+    return it
+  end
+
+  -- voxel models: one body per pose, one front assembly per steer angle
+  local bodyVox, frontVox = {}, {}
+  for i, p in ipairs(Poses) do
+    bodyVox[i] = Render.voxelize(Model.build({ body = true, rider = true, legOut = p.legOut, crouch = p.crouch, shift = p.shift }), 0.02)
+  end
+  for s, a in ipairs(STEERS) do
+    frontVox[s] = Render.voxelize(Model.build({ body = false, rider = false, front = true, steer = a }), 0.02)
+  end
+
+  for pi, pose in ipairs(Poses) do
+    for h = 0, N - 1 do
+      local heading = h * 2 * math.pi / N
+      local codes, shadow = Render.sprite(bodyVox[pi], {
+        S = S, ss = 4, cell = cell, lean = pose.lean, heading = heading, shadow = true, shadowCell = scell,
+      })
+      local frame = pi * 1000 + h
+      for _, team in ipairs(Palette.TEAM_ORDER) do
+        local rgba, box = Render.colourize(codes, cell, team)
+        add("body_" .. team, (pi - 1) * N + h, rgba, cell, box)
+      end
+      -- shadow: black, alpha 150 / 255 by darkness level; trimmed like the others
+      local srgba = {}
+      local x0, y0, x1, y1 = scell, scell, -1, -1
+      for i = 1, scell * scell * 4 do srgba[i] = 0 end
+      for y = 0, scell - 1 do
+        for x = 0, scell - 1 do
+          local v = shadow[y * scell + x + 1]
+          if v > 0 then
+            local o = (y * scell + x) * 4
+            srgba[o + 1], srgba[o + 2], srgba[o + 3] = 0, 0, 0
+            srgba[o + 4] = (v == 2) and 255 or 150
+            if x < x0 then x0 = x end
+            if y < y0 then y0 = y end
+            if x > x1 then x1 = x end
+            if y > y1 then y1 = y end
+          end
+        end
+      end
+      add("shadow", (pi - 1) * N + h, srgba, scell, x1 >= 0 and { x0, y0, x1, y1 } or nil)
+      for s = 1, #STEERS do
+        local fcodes = Render.sprite(frontVox[s], { S = S, ss = 4, cell = cell, lean = pose.lean, heading = heading })
+        local rgba, box = Render.colourize(fcodes, cell, "red") -- front assembly has no team material
+        add("front", ((pi - 1) * #STEERS + (s - 1)) * N + h, rgba, cell, box)
+      end
+      local _ = frame
+    end
+    io.stderr:write(("  [%s] pose %d/%d (%s) %.0fs\n"):format(id, pi, #Poses, pose.name, now() - t0))
+  end
+
+  local pages = packAtlas(items)
+  local meta = { "-- GENERATED by tools/art/bake.lua - do not edit.\nreturn {\n" }
+  meta[#meta + 1] = ("  px = %d, n = %d, cell = %d, shadowCell = %d, k = %s,\n"):format(S, N, cell, scell, tostring(Render.K))
+  meta[#meta + 1] = "  steers = { " .. table.concat((function()
+    local t = {}
+    for i, a in ipairs(STEERS) do t[i] = tostring(a) end
+    return t
+  end)(), ", ") .. " },\n"
+  meta[#meta + 1] = "  poses = { "
+  for i, p in ipairs(Poses) do
+    meta[#meta + 1] = ("{ name = %q, lean = %s, legOut = %s }%s "):format(p.name, p.lean, p.legOut, i < #Poses and "," or "")
+  end
+  meta[#meta + 1] = "},\n  pages = { "
+  for pi, pg in ipairs(pages) do
+    local file = ("bike_%s_%d.png"):format(id, pi)
+    meta[#meta + 1] = ("%q%s "):format(file, pi < #pages and "," or "")
+    -- compose the page image
+    local H = math.min(PAGE, math.ceil(pg.h / 4) * 4)
+    local img = {}
+    for i = 1, PAGE * H * 4 do img[i] = 0 end
+    for _, it in ipairs(pg.items) do
+      for y = 0, it.h - 1 do
+        for x = 0, it.w - 1 do
+          local s = (y * it.w + x) * 4
+          local d = ((it.y + y) * PAGE + it.x + x) * 4
+          img[d + 1], img[d + 2], img[d + 3], img[d + 4] = it.data[s + 1], it.data[s + 2], it.data[s + 3], it.data[s + 4]
+        end
+      end
+    end
+    pg.H = H
+    os.execute("mkdir -p assets/sprites")
+    PNG.write("assets/sprites/" .. file, PAGE, H, img)
+  end
+  meta[#meta + 1] = "},\n  pageSize = { "
+  for pi, pg in ipairs(pages) do meta[#meta + 1] = ("{ %d, %d }%s "):format(PAGE, pg.H, pi < #pages and "," or "") end
+  meta[#meta + 1] = "},\n  sets = {\n"
+  -- frames per set: flat { page, x, y, w, h, ox, oy } * count
+  local bySet = {}
+  for _, it in ipairs(items) do
+    bySet[it.set] = bySet[it.set] or {}
+    bySet[it.set][it.idx] = it
+  end
+  local names = {}
+  for name in pairs(bySet) do names[#names + 1] = name end
+  table.sort(names)
+  for _, name in ipairs(names) do
+    local list = bySet[name]
+    local count = 0
+    for idx in pairs(list) do if idx + 1 > count then count = idx + 1 end end
+    meta[#meta + 1] = ("    %s = { n = %d, f = {"):format(name, count)
+    for idx = 0, count - 1 do
+      local it = list[idx]
+      if it and it.w > 0 then
+        meta[#meta + 1] = ("%d,%d,%d,%d,%d,%d,%d,"):format(it.page, it.x, it.y, it.w, it.h, it.ox, it.oy)
+      else
+        meta[#meta + 1] = "0,0,0,0,0,0,0,"
+      end
+      if idx % 4 == 3 then meta[#meta + 1] = "\n      " end
+    end
+    meta[#meta + 1] = "} },\n"
+  end
+  meta[#meta + 1] = "  },\n}\n"
+  local f = assert(io.open("assets/sprites/bike_" .. id .. ".lua", "w"))
+  f:write(table.concat(meta))
+  f:close()
+  io.stderr:write(("[%s] %d frames, %d page(s), %.0fs\n"):format(id, #items, #pages, now() - t0))
+end
+
+local which = arg[1] or "all"
+for id, cfg in pairs(SIZES) do
+  if which == "all" or which == id then bakeSize(id, cfg) end
+end

@@ -1,7 +1,7 @@
 std = "lua51"
 max_line_length = 120
 ignore = { "212/self" } -- methods that do not need self (callback shapes)
-exclude_files = { "build/**", ".worktrees/**" }
+exclude_files = { "build/**", ".worktrees/**", "assets/sprites/*.lua" } -- the baked atlas metadata is generated
 
 -- Everything outside the pure simulation may use LÖVE.
 globals = {}

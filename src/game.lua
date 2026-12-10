@@ -44,6 +44,7 @@ function Game.new(opts)
   self.screenTime = 0
   self.prevPressed = true
   self.trackBuilt = Track.build(self.trackDef)
+  self.look = opts.look == "night" and "night" or "day"
   self:newSession(opts.profile or "arcade")
   self:setResolution(opts.res or "640x512")
   if opts.ffwd then self:fastForward(opts.ffwd, opts.stop) end
@@ -66,7 +67,7 @@ function Game:newSession(profileId)
   self.baseParams = Params.build(self.profile)
   self.world = self.session.heat.world
   self.lastState = "heat"
-  if self.effects then self.effects:clear() end
+  if self.effects then self.effects:clear(true) end
   self.acc = 0
   -- a new competition (first start, rematch, profile change): whatever is held right now (the
   -- button that confirmed the rematch) must be let go before it can act as a gameplay input
@@ -78,13 +79,17 @@ function Game:setResolution(res)
   if not love.window.getFullscreen() then Screen.fitWindow() end
   self.res = res
   self.layout = Layout.fit(self.trackBuilt.bounds, res)
+  Bikes.setResolution(res)
   self:rebuildCanvases()
   self.post = Post.load(Screen.h)
 end
 
 function Game:rebuildCanvases()
-  self.stadium = Stadium.build(self.trackBuilt, self.layout)
-  self.effects = Effects.new(self.layout)
+  self.art = Stadium.build(self.trackBuilt, self.layout, { look = self.look })
+  self.stadium = self.art.base
+  self.effects = Effects.new(self.layout, {
+    dirt = self.art.dirt, vscale = Bikes.pxPerMetre() / self.layout.ppm, shake = not self.opts.noshake,
+  })
 end
 
 function Game:resized()
@@ -137,7 +142,7 @@ end
 function Game:simStep()
   local s = self.session
   local events = Session.step(s, self:humanActions())
-  self.effects:tick(s.heat.world, World.DT)
+  self.effects:tick(s.heat.world, World.DT, events)
   return events
 end
 
@@ -147,8 +152,10 @@ function Game:fastForward(ticks, stop)
   while n < ticks do
     if s.state == stop then break end
     if s.state == "heat" then
-      Session.step(s, nil)
+      local events = Session.step(s, nil)
       n = n + 1
+      -- dev captures: let the visual effects see the last few seconds so dust and marks exist
+      if n > ticks - 600 and s.state == "heat" then self.effects:tick(s.heat.world, World.DT, events) end
     else
       Session.advance(s)
       if s.state == "heat" then self:startedHeat() end
@@ -251,26 +258,33 @@ function Game:drawRace(alpha)
   local L = self.layout
   local s = self.session
   local heat = s.heat
+  local fx = self.effects
   love.graphics.setColor(1, 1, 1)
+  -- the stadium, surface and riders shake together on a crash; the HUD and overlay stay still
+  love.graphics.push()
+  local dx, dy = fx:shakeOffset()
+  love.graphics.translate(dx, dy)
   love.graphics.draw(self.stadium, 0, 0)
-  self.effects:drawMarks()
-  local dirt = self.trackDef.visual and self.trackDef.visual.dirt_outside or { 0.62, 0.44, 0.29 }
-  self.effects:drawDust(dirt)
+  fx:drawMarks()
+  fx:drawDust()
   RaceView.drawGates(L, heat)
   -- draw lying bikes first so riders pass over them
   for i, hr in ipairs(heat.riders) do
     local rr = heat.world.riders[i]
     if not rr.out and rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, fall = rr.fall, ghost = rr.ghost }, alpha, self.params)
+      Bikes.draw(L, { bike = rr.bike, color = hr.color, fall = rr.fall, ghost = rr.ghost }, i, alpha)
     end
   end
   for i, hr in ipairs(heat.riders) do
     local rr = heat.world.riders[i]
     if not rr.out and not rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, alpha, self.params)
+      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, i, alpha)
     end
   end
+  fx:drawAir()
   RaceView.drawTape(L, heat)
+  self:drawLighting()
+  love.graphics.pop()
   if self.dev and require("src.dev.overlay").showTelemetry then
     for _, rider in ipairs(heat.world.riders) do Bikes.drawVectors(L, rider, alpha) end
   end
@@ -287,6 +301,18 @@ function Game:drawRace(alpha)
     PixelFont.printCentered(table.concat(names, " ") .. ": RECONNECT THE PAD, OR PRESS ENTER (AI TAKES OVER)",
       L.w / 2, L.oy + 78, { 1, 0.85, 0.25, 1 }, 1)
   end
+end
+
+-- Floodlit look: ambient + light pools multiplied over the scene, lamp glow added on top.
+function Game:drawLighting()
+  local art = self.art
+  if not art.light then return end
+  love.graphics.setBlendMode("multiply", "premultiplied")
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(art.light, 0, 0)
+  love.graphics.setBlendMode("add")
+  love.graphics.draw(art.glow, 0, 0)
+  love.graphics.setBlendMode("alpha")
 end
 
 function Game:draw()

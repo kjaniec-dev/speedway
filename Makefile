@@ -28,7 +28,7 @@ compsim:        ## full AI competitions through the real session (N=20 HEATS=4)
 love:           ## package build/speedway.love (no tests/tools/docs)
 	mkdir -p build
 	rm -f build/speedway.love
-	zip -9 -q -r build/speedway.love main.lua conf.lua src config tracks -x 'config/tuning_*'
+	zip -9 -q -r build/speedway.love main.lua conf.lua src config tracks stadiums assets -x 'config/tuning_*'
 
 web: love       ## browser build via love.js (see docs/browser.md)
 	sh tools/web/build.sh

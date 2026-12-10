@@ -12,6 +12,7 @@
 --   --dev                 dev tools (telemetry, tuning, debug keys); ignored when
 --                         config/build.lua sets allow_dev = false
 --   --res=640x512|512x384 logical resolution
+--   --look=day|night                       daylight (default) or floodlit presentation
 --   --slide=hybrid|natural|assisted
 --   --fullscreen
 --   --test                run the automated test suite inside LÖVE and quit
@@ -100,7 +101,7 @@ function love.load(arglist)
       dev = dev, res = args.res, profile = args.profile, slideMode = args.slide, track = args.track,
       humans = parseHumans(args.humans), heats = parseHeats(args.heats),
       difficulty = DIFFICULTY[args.difficulty] or tonumber(args.difficulty) or 0.5,
-      tieBreak = args.tiebreak == true, seed = tonumber(args.seed) or 1,
+      tieBreak = args.tiebreak == true, seed = tonumber(args.seed) or 1, look = args.look,
       ffwd = dev and tonumber(args.ffwd) or nil, stop = dev and args.stop or nil,
       demo = args.humans == "0",
     })

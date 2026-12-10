@@ -89,6 +89,7 @@ function Overlay.draw(game)
     end
   end
 
+  if not Overlay.showTelemetry and not Overlay.showTuning then return end -- --clean: nothing but the game
   love.graphics.setColor(1, 1, 1, 0.55)
   love.graphics.print("DEV: F1 telemetry F2 tuning F3 slow-mo F4 autopilot F6 profile F7 slide mode " ..
     "F8 resolution F9 save replay F10 shader P pause R reset", 10, love.graphics.getHeight() - lh - 6)

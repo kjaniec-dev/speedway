@@ -1,6 +1,16 @@
 # G1 acceptance record (owner: native gameplay acceptable for this milestone; scope below)
 
-Branch `g1-racing`, Draft PR #1 against `main`. **Not merged**: merging needs the owner's explicit authorization.
+## Closure
+**G1 is closed.** PR #1 was squash-merged into `main` on 2026-12-10 by explicit owner authorization, pinned to the approved
+head `07c30f655dc93a5d906076548932c1bcea6e08a4` (CI run 48569562908, 9/9 jobs green). Merge commit
+`164e0d4e39101e1a57b580e9c48032bef333915d`; its tree is identical to the approved head's tree (`98ee2d2`). Post-merge CI on `main`
+(run 48578075757) is green. G2 is not started.
+
+Remaining deferred findings (all to **G4 Content & Polish**, see "Deferred findings" below): starting-gate bias, racing-line
+balance, AI balance. Not verified natively and not claimed: the manual-checklist items beyond finishing a race, Simulation-profile
+play, 2-4 human multiplayer, physical gamepad / arcade-controller acceptance.
+
+Originally: branch `g1-racing`, Draft PR #1 against `main`.
 
 ## Native acceptance (macOS, reported by the owner)
 - Reported 2026-12-09 on `df80ae8` (P1-01 and P1-02 fixes included): **native macOS gameplay is acceptable for the current

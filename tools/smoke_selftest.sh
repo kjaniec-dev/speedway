@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Self-test of tools/smoke.sh's own failure rules, using fake `love` / `xvfb-run` programs (no LÖVE or Xvfb needed):
+# Self-test of tools/smoke.sh's own failure rules, using fake `love` / `xvfb-run` / `timeout` programs (no LÖVE, Xvfb or GNU timeout needed):
 #   1. a love that exits 0 without printing "[smoke] OK" must make the smoke test fail
 #   2. missing love / xvfb-run must fail when CI or SMOKE_REQUIRED=1 is set
 #   3. missing love / xvfb-run is still skipped (exit 0) on an ordinary machine
@@ -12,11 +12,15 @@ trap 'rm -rf "$tmp"' EXIT
 
 # a PATH containing only the basic tools smoke.sh itself needs, so the real love / xvfb-run cannot leak in
 base="$tmp/base"; mkdir "$base"
-for t in sh dirname timeout grep sed tail env; do
+for t in sh dirname grep sed tail env; do
   p=$(command -v "$t") && ln -s "$p" "$base/$t"
 done
 # fake xvfb-run: drop its flags and run the command
 mkdir "$tmp/fake"
+# fake timeout: drop the duration and run the command. smoke.sh calls `timeout 600 ...`; GNU timeout is not installed on
+# a standard macOS, and the fakes make the self-test hermetic anyway (no real timeout, love or Xvfb is ever needed).
+printf '#!/bin/sh\nshift\nexec "$@"\n' > "$tmp/fake/timeout"
+chmod +x "$tmp/fake/timeout"
 printf '#!/bin/sh\nwhile [ "${1#-}" != "$1" ]; do shift; done\nexec "$@"\n' > "$tmp/fake/xvfb-run"
 chmod +x "$tmp/fake/xvfb-run"
 fake_love() { printf '#!/bin/sh\n%s\n' "$1" > "$tmp/fake/love"; chmod +x "$tmp/fake/love"; }

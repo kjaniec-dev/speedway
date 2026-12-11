@@ -91,7 +91,8 @@ function Game:newSession(profileId)
 end
 
 -- Arcade-hosted mode (G3). The app builds the session for the arcade machine; this keeps the stadium, canvases and
--- effects (a look change rebuilds the canvases). It does NOT latch the buttons: the machine's `requireRelease` command does.
+-- effects (a look change switches the cached look). It does NOT latch the buttons: the machine's `requireRelease`
+-- command does.
 -- sopts = Session.new options (see Setup.sessionOpts); look = "day" | "night" | nil (keep).
 function Game:hostSession(sopts, look)
   local overrides
@@ -106,10 +107,7 @@ function Game:hostSession(sopts, look)
   self.lastState = "heat"
   self.screenTime = 0
   self.paused, self.pauseReason, self.lostSlots = false, nil, nil
-  if look and look ~= self.look and (look == "day" or look == "night") then
-    self.look = look
-    if self.layout then self:rebuildCanvases() end
-  end
+  if look and look ~= self.look and (look == "day" or look == "night") and self.layout then self:useLook(look) end
   if self.effects then self.effects:clear(true) end
   self.acc = 0
 end
@@ -148,16 +146,35 @@ function Game:setResolution(res)
   self.post = Post.load(Screen.w, Screen.h)
 end
 
-function Game:rebuildCanvases()
-  self.art = Stadium.build(self.trackBuilt, self.layout, { look = self.look })
-  self.stadium = self.art.base
+-- Both looks (day / night) are cached: a look change costs a table lookup, not a stadium rebuild (about a second on
+-- software GL), so the arcade demo can rotate looks without a hitch. A resolution or window change drops the cache.
+function Game:buildLook(look)
+  local art = Stadium.build(self.trackBuilt, self.layout, { look = look })
   if self.dev then
-    print(("stadium (%s, %s): built in %.0f ms, %d animated items"):format(self.res, self.look, self.art.buildMs,
-      #self.art.anim.items))
+    print(("stadium (%s, %s): built in %.0f ms, %d animated items"):format(self.res, look, art.buildMs,
+      #art.anim.items))
   end
-  self.effects = Effects.new(self.layout, {
-    dirt = self.art.dirt, vscale = Bikes.pxPerMetre() / self.layout.ppm, shake = not self.opts.noshake,
+  local fx = Effects.new(self.layout, {
+    dirt = art.dirt, vscale = Bikes.pxPerMetre() / self.layout.ppm, shake = not self.opts.noshake,
   })
+  self.looks[look] = { art = art, effects = fx }
+end
+
+function Game:useLook(look)
+  if not self.looks[look] then self:buildLook(look) end
+  local e = self.looks[look]
+  self.look = look
+  self.art, self.stadium, self.effects = e.art, e.art.base, e.effects
+end
+
+-- Build the other look in advance (the arcade does it behind the boot screen).
+function Game:prebuildLook(look)
+  if not self.looks[look] then self:buildLook(look) end
+end
+
+function Game:rebuildCanvases()
+  self.looks = {}
+  self:useLook(self.look)
 end
 
 function Game:resized()

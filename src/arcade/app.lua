@@ -234,6 +234,12 @@ function App:update(dt)
   else
     game.animTime = game.animTime + math.min(dt, 0.25)
   end
+  if not self.prebuilt and self.bootFrames == 2 then
+    -- behind the boot screen: the other look, so the demo can rotate day and night without a stall
+    self.prebuilt = true
+    game:prebuildLook(game.look == "day" and "night" or "day")
+  end
+  self.bootFrames = (self.bootFrames or 0) + 1
   self.flushT = self.flushT + dt
   if self.flushT >= 1 then
     self.flushT = 0
@@ -271,7 +277,7 @@ local function drawFallback(L, m)
   love.graphics.setColor(0, 0, 0, 0.7)
   love.graphics.rectangle("fill", 0, 0, L.w, L.h)
   love.graphics.setColor(1, 1, 1, 1)
-  PixelFont.print(("ARCADE: %s %s"):format(m.state, m.page or ""), 12, 12, 2)
+  PixelFont.print(("ARCADE: %s %s"):format(m.state, m.page or ""), 12, 12, { 1, 1, 1, 1 }, 2)
 end
 
 function App:draw()

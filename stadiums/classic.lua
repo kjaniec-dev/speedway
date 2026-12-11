@@ -86,7 +86,7 @@ return {
   look = {
     day = { ambient = nil },
     night = {
-      ambient = "#252d55", pool = "#fff1d0", poolStrength = 1.0, trackFloor = 0.34, standLight = 0.36,
+      ambient = "#252d55", pool = "#fff1d0", poolStrength = 1.0, trackFloor = 0.42, standLight = 0.36,
       reach = { 0.27, 0.24 },
       -- shadows under the floodlights: the sprite shadow settings the renderer hands to Bikes.draw
       shadow = { alpha = 0.30, spread = 3.2 },

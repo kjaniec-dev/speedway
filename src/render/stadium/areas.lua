@@ -4,6 +4,7 @@
 local Gfx = require("src.render.stadium.gfx")
 local Props = require("src.render.stadium.props")
 local PixelFont = require("src.render.pixelfont")
+local Crowd = require("src.render.stadium.crowd")
 local Track = require("src.sim.track")
 local Plan = require("src.render.stadium.plan")
 
@@ -361,6 +362,18 @@ function Areas.plaza(C, band)
   rect(ax, y0 + (big and 8 or 5), aw, 1)
   if big then PixelFont.print("ENTRANCE", ax + floor((aw - 47) / 2), y0 + 1, { 1, 1, 1 }, 1, false) end
   if C.night then C.emit(ax, y0, aw, big and 9 or 6, 0.3, 0.35, 0.6, 0.7) end
+  -- visitors queueing between the barriers
+  local cr = C.spec.crowd
+  for qy = y0 + 13, y0 + h - 14, 5 do
+    for _, off in ipairs({ 8, 14, 20, 26 }) do
+      if C.rnd:random() < 0.55 and off < aw - 6 then
+        Crowd.person({
+          shirt = cr.shirtsRGB[C.rnd:random(1, #cr.shirtsRGB)], skin = cr.skinRGB[C.rnd:random(1, #cr.skinRGB)],
+          hair = (C.rnd:random() < 0.6) and cr.hairRGB[C.rnd:random(1, #cr.hairRGB)] or nil,
+        }, ax + off, qy, 0)
+      end
+    end
+  end
   -- queue barriers
   setc(P.cable)
   for qy = y0 + 14, y0 + h - 10, 5 do

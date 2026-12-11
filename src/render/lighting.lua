@@ -204,19 +204,22 @@ local function buildDay(C)
   return cv
 end
 
--- Sprite shadow settings handed to Bikes.draw: { shadowAlpha, extraShadows = { {dx, dy, alpha}, ... } }.
+-- Sprite shadow settings handed to Bikes.draw: { shadowAlpha, extraShadows = { {dx, dy, alpha}, ... } };
+-- the same table is also reachable as .alpha / .extra and every extra has dx / dy / alpha names.
 -- Returns the settings table and `at(sx, sy)`, which fills the same (reused) table for a rider at a
 -- screen position: by day only the baked sun shadow; at night one extra shadow per floodlight tower,
 -- pointing away from that tower, fainter the further the rider is from it. Pure (no LÖVE).
 function Lighting.shadow(night, width, lamps, cfg)
   local ctx = { shadowAlpha = 0.42, extraShadows = {} }
+  ctx.alpha, ctx.extra = ctx.shadowAlpha, ctx.extraShadows
   if not night then return ctx, function() return ctx end end
   cfg = cfg or {}
   ctx.shadowAlpha = cfg.alpha or 0.30
+  ctx.alpha = ctx.shadowAlpha
   local spread = cfg.spread or 3.0
   local extra = {}
-  for i = 1, #lamps do extra[i] = { 0, 0, 0 } end
-  ctx.extraShadows = extra
+  for i = 1, #lamps do extra[i] = { 0, 0, 0, dx = 0, dy = 0, alpha = 0 } end
+  ctx.extraShadows, ctx.extra = extra, extra
   local maxD = width * 0.75
   local function at(sx, sy)
     for i, lp in ipairs(lamps) do
@@ -225,6 +228,7 @@ function Lighting.shadow(night, width, lamps, cfg)
       local e = extra[i]
       e[1], e[2] = dx / d * spread, dy / d * spread * 0.8
       e[3] = max(0, 0.26 * (1 - d / maxD))
+      e.dx, e.dy, e.alpha = e[1], e[2], e[3]
     end
     return ctx
   end

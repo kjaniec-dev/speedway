@@ -274,6 +274,52 @@ function Surface.catchFence(C, gateAt)
   end
 end
 
+-- Index of the track sample whose outer apron edge is closest to a screen point.
+function Surface.nearestEdge(C, px, py)
+  local tr, L = C.tr, C.L
+  local best, bd = 1, math.huge
+  for i = 1, tr.n, 2 do
+    local x, y = offsetPoint(tr, L, i, tr.w[i] + Plan.APRON)
+    local d = (x - px) ^ 2 + (y - py) ^ 2
+    if d < bd then best, bd = i, d end
+  end
+  return best
+end
+
+-- Service gate in the catch fence: two posts, one leaf swung open, hazard stripes and a lamp.
+function Surface.gate(C, i)
+  local tr, L, P = C.tr, C.L, C.P
+  local d = tr.w[i] + Plan.APRON + 0.15
+  local x, y = offsetPoint(tr, L, i, d)
+  local ox, oy = offsetPoint(tr, L, i, d + 1.6) -- outwards
+  local tx, ty = tr.tx[i], -tr.ty[i] -- along the track on screen
+  local ln = 9
+  local ax, ay = x - tx * ln, y - ty * ln
+  local bx, by = x + tx * ln, y + ty * ln
+  setc(P.fence_shadow, 0.4)
+  love.graphics.setLineWidth(3)
+  love.graphics.line(ax + 1, ay + 1, bx + 1, by + 1)
+  setc(P.steel_dark)
+  love.graphics.line(ax, ay, bx, by)
+  -- hazard stripes along the closed leaf
+  love.graphics.setLineWidth(1)
+  for k = 0, 8 do
+    local f = k / 8
+    local sx, sy = ax + (bx - ax) * f, ay + (by - ay) * f
+    setc(k % 2 == 0 and P.hi_vis or P.fence_shadow)
+    rect(sx - 1, sy - 1, 2, 2)
+  end
+  -- open leaf swung outwards
+  local lx, ly = ox - x, oy - y
+  setc(P.steel)
+  love.graphics.line(ax, ay, ax + lx * 0.55, ay + ly * 0.55)
+  setc(P.hi_vis)
+  rect(ax - 1, ay - 1, 3, 3)
+  rect(bx - 1, by - 1, 3, 3)
+  setc({ 1, 0.5, 0.1 })
+  rect(bx, by - 3, 1, 1)
+end
+
 -- Chequered start/finish strip across the surface plus the starting-gate machine
 function Surface.startLine(C)
   local tr, L, P = C.tr, C.L, C.P

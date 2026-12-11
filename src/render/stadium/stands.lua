@@ -89,7 +89,28 @@ function Stands.drawBoards(C, band, top)
   end
   local k = 0
   local last
+  -- the riders' gate in the boards (in front of the tunnel mouth of the terrace)
+  local gate = (not top) and C.tunnel and { C.tunnel.x - 2, C.tunnel.x + C.tunnel.w + 2 } or nil
   while x < x1 do
+    if gate and x >= gate[1] - 4 and x < gate[2] then
+      -- steel double gate with hazard stripes, leaves half open
+      local gw = gate[2] - gate[1]
+      setc(P.steel_dark)
+      rect(gate[1], y, gw, h)
+      for gx = gate[1], gate[2] - 3, 6 do
+        setc(P.hi_vis)
+        rect(gx, y, 3, h)
+        setc(P.fence_shadow)
+        rect(gx + 3, y, 3, h)
+      end
+      setc(P.steel)
+      rect(gate[1] + floor(gw / 2), y, 1, h)
+      setc(P.hi_vis)
+      rect(gate[1] - 1, y - 1, 2, h + 2)
+      rect(gate[2] - 1, y - 1, 2, h + 2)
+      if C.night then C.emit(gate[1], y, gw, 1, 1, 0.9, 0.5, 0.8) end
+      x = gate[2]
+    end
     k = k % #order + 1
     local s = list[order[k]]
     if s == last then

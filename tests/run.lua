@@ -92,10 +92,20 @@ local FILES = {
   "tests.test_hud",
 }
 
+-- G3: every stream registers its own test modules in its own index file (tests/<area>/index.lua returns a list
+-- of module names), so parallel work never edits the same lines here.
+local INDEXES = { "tests.audio.index", "tests.store.index", "tests.arcade.index", "tests.screens.index" }
+
 function T.run(filter)
   T.filter = filter
   local t0 = os.clock()
-  for _, mod in ipairs(FILES) do
+  local all = {}
+  for _, mod in ipairs(FILES) do all[#all + 1] = mod end
+  for _, index in ipairs(INDEXES) do
+    package.loaded[index] = nil
+    for _, mod in ipairs(require(index)) do all[#all + 1] = mod end
+  end
+  for _, mod in ipairs(all) do
     package.loaded[mod] = nil
     local fn = require(mod)
     fn(T)

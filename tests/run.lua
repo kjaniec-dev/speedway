@@ -90,6 +90,8 @@ local FILES = {
   "tests.test_screen",
   "tests.test_stadium",
   "tests.test_hud",
+  "tests.g3.test_launch",
+  "tests.g3.test_handover",
 }
 
 -- G3: every stream registers its own test modules in its own index file (tests/<area>/index.lua returns a list

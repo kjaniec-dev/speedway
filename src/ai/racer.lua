@@ -221,6 +221,8 @@ function Racer.act(ai, heat, i)
     uBase = ai.startLane
     ai.u = ai.u or ai.startLane
   end
+  -- an AI that takes over a rider already racing (controller lost, idle seat) has no line yet: start from where it is
+  if ai.u == nil then ai.u = clamp(b.u, 0.12, 0.92) end
   local uWant, lift = traffic(ai, heat, i, b, uBase, width)
   -- move the working line towards the wanted one at a limited rate
   local maxStep = (ai.lineRate or 0.18) / HZ -- u per second: lateral speed stays near 2 m/s

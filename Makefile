@@ -1,4 +1,4 @@
-.PHONY: run play test check smoke sim heatsim compsim love web clean
+.PHONY: run play test check smoke sim heatsim compsim love release web clean
 
 # Pass game options with ARGS, e.g.  make play ARGS="--humans=2 --heats=8 --profile=simulation"
 run:            ## play with dev tools (telemetry, tuning, debug keys)
@@ -29,6 +29,9 @@ love:           ## package build/speedway.love (no tests/tools/docs)
 	mkdir -p build
 	rm -f build/speedway.love
 	zip -9 -q -r build/speedway.love main.lua conf.lua src config tracks stadiums assets -x 'config/tuning_*'
+
+release:        ## production package build/speedway-release.love: allow_dev = false (no dev tools, no direct launch)
+	sh tools/release.sh
 
 web: love       ## browser build via love.js (see docs/browser.md)
 	sh tools/web/build.sh

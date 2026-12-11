@@ -86,6 +86,7 @@ local FILES = {
   "tests.test_carryover",
   "tests.test_baseline",
   "tests.test_assets",
+  "tests.test_fallen",
 }
 
 function T.run(filter)

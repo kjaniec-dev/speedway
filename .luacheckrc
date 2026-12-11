@@ -13,6 +13,7 @@ files["src/core/"] = { not_globals = { "love" } }
 files["src/ai/"] = { not_globals = { "love" } }
 files["src/input/actions.lua"] = { not_globals = { "love" } }
 files["src/render/layout.lua"] = { not_globals = { "love" } }
+files["src/render/fallen.lua"] = { not_globals = { "love" } }
 files["tests/"] = { read_globals = { "love", "jit" } }
 files["tests/run.lua"] = { ignore = { "581" } } -- not (a < b) is deliberate (NaN-safe)
 files["main.lua"] = { globals = { "love" } }

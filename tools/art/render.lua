@@ -33,7 +33,7 @@ end
 local GLOSSY = {}
 for i, name in ipairs(Model.MATS) do GLOSSY[i] = Palette.MATERIALS[name].glossy or false end
 
-local X0, X1, Y0, Y1, Z0, Z1 = -1.35, 1.35, -1.05, 1.05, 0.0, 1.6
+local X0, X1, Y0, Y1, Z0, Z1 = -1.62, 1.62, -1.15, 1.15, 0.0, 1.6
 
 -- Paint the primitives into a grid and extract the shell voxels with normals.
 function Render.voxelize(prims, res)
@@ -113,6 +113,10 @@ function Render.sprite(vox, opts)
   local lean, heading = opts.lean or 0, opts.heading or 0
   local cl, sl = cos(lean), sin(lean)
   local ch, sh = cos(heading), sin(heading)
+  local pitch = opts.pitch or 0
+  local cpt, spt = cos(pitch), sin(pitch)
+  local PX = opts.pivotX or -0.62 -- pitch pivot: the rear contact patch
+  local offx, offy, offz = opts.ox or 0, opts.oy or 0, opts.oz or 0
   local K = Render.K
   local half = B / 2
   local sc = S * ss
@@ -129,11 +133,21 @@ function Render.sprite(vox, opts)
   for i = 1, vox.n do
     local x, y, z = vx[i], vy[i], vz[i]
     local nx_, ny_, nz_ = vnx[i], vny[i], vnz[i]
+    -- pitch about the y axis through the rear contact patch (positive raises the front)
+    if pitch ~= 0 then
+      local dx = x - PX
+      x = PX + dx * cpt - z * spt
+      z = dx * spt + z * cpt
+      local nxp = nx_ * cpt - nz_ * spt
+      nz_ = nx_ * spt + nz_ * cpt
+      nx_ = nxp
+    end
     -- lean about the x axis (positive = top of the bike moves to the rider's left)
-    local y1 = y * cl + z * sl
-    local z1 = -y * sl + z * cl
+    local y1 = y * cl + z * sl + offy
+    local z1 = -y * sl + z * cl + offz
     local ny1 = ny_ * cl + nz_ * sl
     local nz1 = -ny_ * sl + nz_ * cl
+    x = x + offx
     -- heading about z
     local x2 = x * ch - y1 * sh
     local y2 = x * sh + y1 * ch
@@ -179,8 +193,8 @@ function Render.sprite(vox, opts)
   end
 
   -- mode filter down to the final resolution
-  local out = {}
-  local cnt = {}
+  local out, outDepth = {}, {}
+  local cnt, dep = {}, {}
   local need = ss * ss * (opts.coverage or 0.34)
   for oy = 0, cell - 1 do
     for ox = 0, cell - 1 do
@@ -193,7 +207,7 @@ function Render.sprite(vox, opts)
           if c ~= 0 then
             covered = covered + 1
             local v = (cnt[c] or 0) + 1
-            if v == 1 then touched[#touched + 1] = c end
+            if v == 1 then touched[#touched + 1] = c; dep[c] = depth[o + dx] elseif depth[o + dx] > dep[c] then dep[c] = depth[o + dx] end
             cnt[c] = v
             if v > bestn or (v == bestn and c % 8 > best % 8) then best, bestn = c, v end
           end
@@ -201,6 +215,7 @@ function Render.sprite(vox, opts)
       end
       for t = 1, #touched do cnt[touched[t]] = nil end
       out[oy * cell + ox + 1] = (covered >= need) and best or 0
+      outDepth[oy * cell + ox + 1] = (covered >= need) and dep[best] or -1e9
     end
   end
 
@@ -225,12 +240,15 @@ function Render.sprite(vox, opts)
       end
     end
   end
-  return out, shadow
+  return out, shadow, outDepth
 end
 
 -- Resolve material/tone codes into RGBA bytes for a team, adding the 1 px outline.
 -- Returns rgba (flat, cell*cell*4) and the tight bounding box (x0, y0, x1, y1) or nil.
-function Render.colourize(codes, cell, team)
+local GROUPOF = {}
+for i, name in ipairs(Model.MATS) do GROUPOF[i] = Palette.GROUP[name] or "bike" end
+
+function Render.colourize(codes, cell, team, depths)
   local rgba = {}
   for i = 1, cell * cell * 4 do rgba[i] = 0 end
   local function put(x, y, r, g, b, a)
@@ -247,6 +265,32 @@ function Render.colourize(codes, cell, team)
         local col = Palette.colour(matNames[m], team, tone)
         put(x, y, col[1], col[2], col[3], 255)
       end
+    end
+  end
+  -- selective outline: where a different group lies in front, the rear pixel gets a dark edge
+  if depths then
+    local DARK = 0.42
+    local mark = {}
+    for y = 0, cell - 1 do
+      for x = 0, cell - 1 do
+        local i = y * cell + x + 1
+        local c = codes[i]
+        if c ~= 0 then
+          local g, d = GROUPOF[floor(c / 8)], depths[i]
+          for _, dd in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+            local nx_, ny_ = x + dd[1], y + dd[2]
+            if nx_ >= 0 and ny_ >= 0 and nx_ < cell and ny_ < cell then
+              local j = ny_ * cell + nx_ + 1
+              local cj = codes[j]
+              if cj ~= 0 and GROUPOF[floor(cj / 8)] ~= g and depths[j] > d + 0.07 then mark[i] = true end
+            end
+          end
+        end
+      end
+    end
+    for i in pairs(mark) do
+      local o = (i - 1) * 4
+      rgba[o + 1], rgba[o + 2], rgba[o + 3] = floor(rgba[o + 1] * DARK), floor(rgba[o + 2] * DARK), floor(rgba[o + 3] * DARK + 3)
     end
   end
   -- outline: transparent pixels touching an opaque one take a dark version of that colour

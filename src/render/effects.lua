@@ -6,6 +6,7 @@
 -- Particles live in preallocated structure-of-arrays; nothing is allocated per frame or per tick.
 -- Particle heights use the same oblique shear as the sprites (screen-up per metre of height).
 local Layout = require("src.render.layout")
+local Track = require("src.sim.track")
 
 local Effects = {}
 Effects.__index = Effects
@@ -42,6 +43,7 @@ function Effects.new(L, opts)
   self.last = { {}, {}, {}, {} }
   self.carry = { 0, 0, 0, 0 } -- fractional particle emission remainders per rider
   self.fallen = { false, false, false, false }
+  self.bodies = {} -- fallen riders (render-only figures), by slot
   self.shake = 0
   self.rnd = love.math.newRandomGenerator(1234)
   -- dust is lighter and warmer than the ground it is thrown from
@@ -65,7 +67,129 @@ function Effects:clear(wearToo)
   self.last = { {}, {}, {}, {} }
   self.carry = { 0, 0, 0, 0 }
   self.fallen = { false, false, false, false }
+  self.bodies = {}
   self.shake = 0
+end
+
+-- Fallen riders ----------------------------------------------------------------------------------
+-- When a rider falls he leaves the bike: a render-only figure is thrown off with the bike's velocity
+-- plus a sideways kick, tumbles, slides on the front or back, lies, and after the simulation stands
+-- the bike up again (fall.up) kneels, stands and runs back to it. The figure never touches the
+-- simulation: it has its own tiny integrator and the effects random generator. Positions are kept
+-- inside the track surface (kerb to fence) using the track geometry.
+local BODY_DECEL = 8.5
+local WRECKS = { 0, 1, 3 } -- lying on the left / on the right / skidding; 2 = upside down (serious falls)
+local ATAN2 = math.atan2 or math.atan
+
+local function spawnBody(self, world, i, ev)
+  local b = world.riders[i].bike
+  local rnd = self.rnd
+  local h = b.heading
+  local side = (rnd:random() < 0.5) and 1 or -1
+  local kick = (1.2 + rnd:random() * 2.2) * side
+  local vx = b.vx * 0.92 - math.sin(h) * kick
+  local vy = b.vy * 0.92 + math.cos(h) * kick
+  local sp = sqrt(vx * vx + vy * vy)
+  local hd = (sp > 1) and ATAN2(vy, vx) or h
+  self.bodies[i] = {
+    x = b.x, y = b.y, px = b.x, py = b.y, hd = hd, phd = hd, vx = vx, vy = vy,
+    t = 0, phase = "air", fig = "tumble_a",
+    spin = (rnd:random() < 0.5 and -1 or 1) * (6 + rnd:random() * 5),
+    onBack = rnd:random() < 0.45, curl = rnd:random() < 0.5,
+    airT = 0.22 + rnd:random() * 0.22 + (ev.serious and 0.15 or 0),
+    variant = ev.serious and 2 or WRECKS[1 + floor(rnd:random() * 3)], -- wreck variant (atlas index)
+  }
+end
+
+local function stepBody(self, world, i, rider, dt)
+  local bd = self.bodies[i]
+  if not bd then return end
+  local b = rider.bike
+  bd.px, bd.py, bd.phd = bd.x, bd.y, bd.hd
+  bd.t = bd.t + dt
+  local f = rider.fall
+  if f and f.up and bd.phase ~= "kneel" and bd.phase ~= "stand" and bd.phase ~= "run" then
+    bd.phase, bd.t = "kneel", 0
+    bd.vx, bd.vy = 0, 0
+  end
+  local ph = bd.phase
+  if ph == "air" then
+    bd.fig = (floor(bd.t * 9) % 2 == 0) and "tumble_a" or "tumble_b"
+    bd.hd = bd.hd + bd.spin * dt
+    local k = 1 - 0.8 * dt
+    bd.vx, bd.vy = bd.vx * k, bd.vy * k
+    if bd.t >= bd.airT then bd.phase, bd.t = "slide", 0 end
+  elseif ph == "slide" then
+    local sp = sqrt(bd.vx * bd.vx + bd.vy * bd.vy)
+    if sp > 0.5 then
+      local ns = max(0, sp - BODY_DECEL * dt)
+      bd.vx, bd.vy = bd.vx * ns / sp, bd.vy * ns / sp
+      local target = ATAN2(bd.vy, bd.vx)
+      -- the figure turns towards the travel direction while it scrubs speed off
+      local dd = (target - bd.hd + math.pi) % (2 * math.pi) - math.pi
+      bd.hd = bd.hd + dd * min(1, 7 * dt)
+      bd.fig = bd.onBack and "slide_back" or "slide_front"
+      if sp > 3.5 and bd.t < 0.5 then bd.fig = bd.curl and "curl" or bd.fig end
+    else
+      bd.phase, bd.t, bd.vx, bd.vy = "lie", 0, 0, 0
+      bd.fig = bd.curl and "curl" or "sprawl"
+    end
+  elseif ph == "lie" then
+    bd.vx, bd.vy = 0, 0
+  elseif ph == "kneel" then
+    bd.fig = "kneel"
+    bd.vx, bd.vy = 0, 0
+    local dx, dy = b.x - bd.x, b.y - bd.y
+    local want = ATAN2(dy, dx)
+    local dd = (want - bd.hd + math.pi) % (2 * math.pi) - math.pi
+    bd.hd = bd.hd + dd * min(1, 6 * dt)
+    if bd.t > 0.55 then bd.phase, bd.t = "stand", 0 end
+  elseif ph == "stand" then
+    bd.fig = "stand"
+    if bd.t > 0.3 then bd.phase, bd.t = "run", 0 end
+  elseif ph == "run" then
+    local dx, dy = b.x - bd.x, b.y - bd.y
+    local d = sqrt(dx * dx + dy * dy)
+    bd.hd = ATAN2(dy, dx)
+    if d > 1.1 then
+      bd.fig = "run"
+      bd.vx, bd.vy = dx / d * 2.4, dy / d * 2.4
+    else
+      bd.fig = "stand"
+      bd.vx, bd.vy = 0, 0
+    end
+  end
+  bd.x, bd.y = bd.x + bd.vx * dt, bd.y + bd.vy * dt
+  -- stay on the racing surface: between the kerb and the air fence
+  local tr = world.track
+  if tr then
+    local s, d, idx, w = Track.project(tr, bd.x, bd.y, bd.idx)
+    bd.idx = idx
+    local lo, hi = 0.35, w - 0.25
+    if d < lo or d > hi then
+      local dc = (d < lo) and lo or hi
+      bd.x, bd.y = Track.pointAt(tr, s, dc)
+      bd.vx, bd.vy = bd.vx * 0.5, bd.vy * 0.5
+    end
+  end
+end
+
+-- The figure to draw for a fallen rider. A fall that began before the effects started to listen
+-- (dev fast-forward) gets a plausible resting figure beside the bike.
+function Effects:body(i, rider)
+  local bd = self.bodies[i]
+  if bd or not rider.fall then return bd end
+  local b = rider.bike
+  local h = b.heading
+  local up = rider.fall.up
+  local x, y = b.x + cos(h + 2.0) * 0.9, b.y + sin(h + 2.0) * 0.9
+  bd = {
+    x = x, y = y, px = x, py = y, hd = h + 0.7, phd = h + 0.7, vx = 0, vy = 0, t = 0,
+    phase = up and "stand" or "lie", fig = up and "stand" or "sprawl", spin = 0, onBack = false, curl = false,
+    airT = 0, variant = (i - 1) % 4,
+  }
+  self.bodies[i] = bd
+  return bd
 end
 
 local function spawn(self, kind, x, y, z, vx, vy, vz, life, size, shade)
@@ -115,6 +239,7 @@ local function eventEffects(self, world, events)
       local p = ev.serious and 1.3 or 1.0
       burst(self, b.x, b.y, b.vx, b.vy, 16, 18, 10, p)
       self.fallen[ev.rider] = true
+      spawnBody(self, world, ev.rider, ev)
       if self.shakeOn then self.shake = max(self.shake, ev.serious and 2.2 or 1.3) end
     elseif t == "contact" and ev.closing and ev.closing > 1.2 then
       local c = min(1, ev.closing / 8)
@@ -123,6 +248,7 @@ local function eventEffects(self, world, events)
       if self.shakeOn and ev.closing > 5 then self.shake = max(self.shake, 0.9) end
     elseif t == "recover" then
       self.fallen[ev.rider] = false
+      self.bodies[ev.rider] = nil
     end
   end
 end
@@ -133,6 +259,9 @@ function Effects:tick(world, dt, events)
   local params = world.params
   local rnd = self.rnd
   if events and #events > 0 then eventEffects(self, world, events) end
+  for i, rider in ipairs(world.riders) do
+    if rider.fall then stepBody(self, world, i, rider, dt) elseif self.bodies[i] then self.bodies[i] = nil end
+  end
 
   love.graphics.push("all")
   love.graphics.setCanvas(self.marks)

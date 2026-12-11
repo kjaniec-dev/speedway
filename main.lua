@@ -19,6 +19,7 @@
 --   --shot=N              (dev) save a screenshot after N frames and quit
 --   --ffwd=TICKS --stop=heat|result|standings|final   (dev) simulate ahead before showing
 --   --clean                                         (dev) start with the telemetry panel hidden
+--   --fallat=TICK[,RIDER[,serious]]               (dev) force a fall of RIDER (default 2) at world tick TICK
 --   --seq=N [--seqstep=TICKS] [--seqdir=NAME]       (dev) capture N consecutive frames, advancing the
 --                         simulation TICKS (default 4) per frame; PNGs go to <save dir>/NAME (default seq)
 --   --smoke=single|heats [--behaviour=clean|creep|gas|carry|idle] [--rounds=N]
@@ -106,6 +107,7 @@ function love.load(arglist)
       difficulty = DIFFICULTY[args.difficulty] or tonumber(args.difficulty) or 0.5,
       tieBreak = args.tiebreak == true, seed = tonumber(args.seed) or 1, look = args.look,
       ffwd = dev and tonumber(args.ffwd) or nil, stop = dev and args.stop or nil,
+      fallAt = dev and args.fallat or nil,
       demo = args.humans == "0",
     })
   end

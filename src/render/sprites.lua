@@ -20,7 +20,8 @@ function Sprites.load(size)
   return self
 end
 
--- Draw frame idx (0-based) of a set with the bike origin at screen (sx, sy).
+-- Draw frame idx (0-based) of a set with the bike origin at screen (sx, sy). Optional sx2, sy2 are not
+-- used; extra tint/alpha comes from the current LÖVE colour.
 function Sprites:draw(name, idx, sx, sy)
   local set = self.meta.sets[name]
   local o = idx * 7

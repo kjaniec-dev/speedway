@@ -139,7 +139,25 @@ function Game:resumedFromPause()
   if phase == "grid" or phase == "ready" or phase == "tape" then Devices.requireRelease() end
 end
 
+-- Dev only (--fallat): force one fall at a given world tick, to look at crash art on demand.
+function Game:devFall()
+  local f = self.fallAt
+  if not f then
+    local spec = self.opts.fallAt
+    if type(spec) ~= "string" then return end
+    local t, r, sev = spec:match("^(%d+),?(%d*),?(%a*)$")
+    f = { tick = tonumber(t), rider = tonumber(r) or 2, serious = sev == "serious", done = false }
+    self.fallAt = f
+  end
+  local w = self.session.heat.world
+  if not f.done and w.tick >= f.tick then
+    f.done = true
+    require("src.sim.crash").fall(w, f.rider, "slide", nil, f.serious and 14 or 8)
+  end
+end
+
 function Game:simStep()
+  if self.dev then self:devFall() end
   local s = self.session
   local events = Session.step(s, self:humanActions())
   self.effects:tick(s.heat.world, World.DT, events)
@@ -162,6 +180,7 @@ function Game:fastForward(ticks, stop)
   while n < ticks do
     if s.state == stop then break end
     if s.state == "heat" then
+      if self.dev then self:devFall() end
       local events = Session.step(s, nil)
       n = n + 1
       -- dev captures: let the visual effects see the last few seconds so dust and marks exist
@@ -278,17 +297,24 @@ function Game:drawRace(alpha)
   fx:drawMarks()
   fx:drawDust()
   RaceView.drawGates(L, heat)
-  -- draw lying bikes first so riders pass over them
+  -- lying machines and fallen riders first so riders pass over them
+  local sctx = self.art.shadow
   for i, hr in ipairs(heat.riders) do
     local rr = heat.world.riders[i]
     if not rr.out and rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, fall = rr.fall, ghost = rr.ghost }, i, alpha)
+      local bd = fx:body(i, rr)
+      if rr.fall.t < 10 then -- the first instants: the bike is still toppling with the rider on it
+        Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = nil }, i, alpha, sctx)
+      else
+        Bikes.drawWreck(L, { bike = rr.bike, color = hr.color, fall = rr.fall, variant = bd.variant }, alpha, sctx)
+      end
+      Bikes.drawBody(L, bd, hr.color, alpha, sctx)
     end
   end
   for i, hr in ipairs(heat.riders) do
     local rr = heat.world.riders[i]
     if not rr.out and not rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, i, alpha)
+      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, i, alpha, sctx)
     end
   end
   fx:drawAir()

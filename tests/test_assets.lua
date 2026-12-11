@@ -1,7 +1,8 @@
 -- Sprite atlas and stadium specification integrity (G2): the baker's output must match what
 -- src/render expects. Pure Lua: reads the generated metadata and the PNG headers.
 local TEAMS = { "red", "blue", "white", "yellow" }
-local REQUIRED_POSES = { "straight", "start", "down", "slide" }
+local REQUIRED_POSES = { "straight", "start", "slide", "launch", "lift", "remount" }
+local REQUIRED_FIGURES = { "slide_front", "sprawl", "kneel", "stand", "run" }
 
 local function pngSize(path)
   local f = io.open(path, "rb")
@@ -20,18 +21,30 @@ return function(T)
     for _, size in ipairs({ "m", "s" }) do
       local meta = require("assets.sprites.bike_" .. size)
       it("atlas " .. size .. ": pose table and set sizes match the format", function()
-        expect.eq(meta.n, 48, "headings")
+        expect.eq(meta.n, 64, "bike headings")
+        expect.eq(meta.nr, 32, "rider figure headings")
         local names = {}
         for i, p in ipairs(meta.poses) do names[p.name] = i - 1 end
         for _, need in ipairs(REQUIRED_POSES) do expect.truthy(names[need] ~= nil, "pose " .. need) end
         local poses, steers = #meta.poses, #meta.steers
-        expect.eq(steers, 7, "steer levels")
-        expect.eq(meta.steers[4], 0, "centre steer level is straight ahead")
+        expect.eq(steers, 5, "steer levels")
+        expect.eq(meta.steers[(steers + 1) / 2], 0, "centre steer level is straight ahead")
         for _, t in ipairs(TEAMS) do
           expect.eq(meta.sets["body_" .. t].n, poses * meta.n, "body_" .. t)
         end
         expect.eq(meta.sets.front.n, poses * steers * meta.n, "front")
         expect.eq(meta.sets.shadow.n, poses * meta.n, "shadow")
+        -- separate fallen machine and fallen rider
+        expect.eq(#meta.wrecks, 4, "wreck variants")
+        local figs = {}
+        for i, f in ipairs(meta.figures) do figs[f] = i end
+        for _, need in ipairs(REQUIRED_FIGURES) do expect.truthy(figs[need], "figure " .. need) end
+        for _, t in ipairs(TEAMS) do
+          expect.eq(meta.sets["wreck_" .. t].n, #meta.wrecks * meta.n, "wreck_" .. t)
+          expect.eq(meta.sets["rider_" .. t].n, #meta.figures * meta.nr, "rider_" .. t)
+        end
+        expect.eq(meta.sets.wreckshadow.n, #meta.wrecks * meta.n, "wreckshadow")
+        expect.eq(meta.sets.ridershadow.n, #meta.figures * meta.nr, "ridershadow")
       end)
       it("atlas " .. size .. ": every frame lies inside its page and the page size matches the PNG", function()
         for pi, file in ipairs(meta.pages) do
@@ -53,14 +66,16 @@ return function(T)
           end
         end
       end)
-      it("atlas " .. size .. ": body frames exist everywhere and share one silhouette across teams", function()
-        local red = meta.sets.body_red
-        for i = 0, red.n - 1 do
-          expect.truthy(red.f[i * 7 + 4] > 0, "empty red body frame " .. i)
-          for _, t in ipairs({ "blue", "white", "yellow" }) do
-            local s = meta.sets["body_" .. t]
-            if s.f[i * 7 + 4] ~= red.f[i * 7 + 4] or s.f[i * 7 + 5] ~= red.f[i * 7 + 5] then
-              error(t .. " frame " .. i .. " differs in size from red")
+      it("atlas " .. size .. ": body, wreck and rider frames exist everywhere and share one silhouette across teams", function()
+        for _, prefix in ipairs({ "body_", "wreck_", "rider_" }) do
+          local red = meta.sets[prefix .. "red"]
+          for i = 0, red.n - 1 do
+            expect.truthy(red.f[i * 7 + 4] > 0, "empty red frame " .. prefix .. i)
+            for _, t in ipairs({ "blue", "white", "yellow" }) do
+              local s = meta.sets[prefix .. t]
+              if s.f[i * 7 + 4] ~= red.f[i * 7 + 4] or s.f[i * 7 + 5] ~= red.f[i * 7 + 5] then
+                error(prefix .. t .. " frame " .. i .. " differs in size from red")
+              end
             end
           end
         end

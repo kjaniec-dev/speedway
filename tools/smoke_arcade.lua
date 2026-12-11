@@ -34,7 +34,7 @@ local function fail(msg)
 end
 
 local function log(fmt, ...)
-  io.stdout:write(string.format("[smoke] " .. fmt .. "\n", ...))
+  io.stdout:write(string.format("[smoke] t=%.1f " .. fmt .. "\n", love.timer.getTime(), ...))
   io.stdout:flush()
 end
 
@@ -158,8 +158,32 @@ function SmokeArcade.install(app, args)
     waitFor(function() return session().state ~= "heat" or m.state ~= "race" end, "the heat to end")
   end
 
+  -- reachable-table census per root (package.loaded modules and the app object): finds what grows across sessions
+  local function census()
+    local seen, counts = {}, {}
+    local function walk(v, root)
+      if type(v) ~= "table" or seen[v] then return end
+      seen[v] = true
+      counts[root] = (counts[root] or 0) + 1
+      for k, x in pairs(v) do
+        walk(k, root)
+        walk(x, root)
+      end
+      local mt = getmetatable(v)
+      if mt then walk(mt, root) end
+    end
+    seen[counts] = true
+    walk(app, "app")
+    for name, mod in pairs(package.loaded) do
+      if type(name) == "string" and (name:find("^src") or name:find("^config") or name:find("^tracks")) then
+        walk(mod, "mod:" .. name)
+      end
+    end
+    return counts
+  end
   local scenarios = {}
   local mem, created = {}, nil
+  local base
 
   function scenarios.loop()
     for round = 1, rounds do
@@ -213,6 +237,15 @@ function SmokeArcade.install(app, args)
       mem[round] = kb
       log("round %d resources: lua %.0f KB, audio sources created %s (peak playing %s)", round, kb,
         st and tostring(st.created) or "-", st and tostring(st.peakSources) or "-")
+      if args.census then
+        local c = census()
+        if round == 2 then base = c
+        elseif round >= 3 and base then
+          for root, n in pairs(c) do
+            if n > (base[root] or 0) then log("census: %s grew %d -> %d tables", root, base[root] or 0, n) end
+          end
+        end
+      end
       if round >= 3 then
         expect(kb < mem[2] * 1.2 + 1024, ("Lua memory grows across sessions: %.0f KB -> %.0f KB"):format(mem[2], kb))
       end
@@ -355,7 +388,8 @@ function SmokeArcade.install(app, args)
       end
       if coroutine.status(co) == "dead" then
         done = true
-        log("OK: arcade/%s, %d updates, sessions %d", scenarioName, updates, counters.sessions)
+        io.stdout:write(string.format("[smoke] OK: arcade/%s, %d updates, sessions %d\n", scenarioName, updates,
+          counters.sessions))
         io.stdout:write("SMOKE OK\n")
         io.stdout:flush()
         love.event.quit(0)

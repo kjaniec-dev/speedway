@@ -106,9 +106,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install LÖVE and Xvfb
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq love xvfb
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq love xvfb zip
       - name: Test suite inside LÖVE (rendering tests included)
         run: xvfb-run -a love . --test
+      - name: Production package ignores every developer option
+        run: sh tools/release.sh && sh tools/release_check.sh
 
   audio:
     runs-on: ubuntu-24.04

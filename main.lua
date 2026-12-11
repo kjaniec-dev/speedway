@@ -12,12 +12,20 @@
 --   --dev                 dev tools (telemetry, tuning, debug keys); ignored when
 --                         config/build.lua sets allow_dev = false
 --   --res=640x512|512x384 logical resolution
+--   --scale=integer|fit                    window scaling (F9 toggles): whole-number scale (default) or the largest
+--                                          aspect-correct scale kept sharp by the presentation shader
+--   --window=WxH          (dev) window size in pixels, for scaling checks
+--   --look=day|night                       daylight (default) or floodlit presentation
 --   --slide=hybrid|natural|assisted
 --   --fullscreen
 --   --test                run the automated test suite inside LÖVE and quit
 --   --shot=N              (dev) save a screenshot after N frames and quit
 --   --ffwd=TICKS --stop=heat|result|standings|final   (dev) simulate ahead before showing
 --   --clean                                         (dev) start with the telemetry panel hidden
+--   --fallat=TICK[,RIDER[,serious]]               (dev) force a fall of RIDER (default 2) at world tick TICK
+--   --perf=N                                       (dev) measure N frames of the real loop (tools/perf.lua)
+--   --seq=N [--seqstep=TICKS] [--seqdir=NAME]       (dev) capture N consecutive frames, advancing the
+--                         simulation TICKS (default 4) per frame; PNGs go to <save dir>/NAME (default seq)
 --   --smoke=single|heats [--behaviour=clean|creep|gas|carry|idle] [--rounds=N]
 --                         (dev) scripted human drives the real app loop; see tools/smoke.lua
 local build = require("config.build")
@@ -29,6 +37,7 @@ local Game
 local game
 local args = {}
 local frames = 0
+local seq -- dev frame-sequence capture state ({ count, step, dir, n })
 
 local function parseArgs(list)
   local out = {}
@@ -100,13 +109,30 @@ function love.load(arglist)
       dev = dev, res = args.res, profile = args.profile, slideMode = args.slide, track = args.track,
       humans = parseHumans(args.humans), heats = parseHeats(args.heats),
       difficulty = DIFFICULTY[args.difficulty] or tonumber(args.difficulty) or 0.5,
-      tieBreak = args.tiebreak == true, seed = tonumber(args.seed) or 1,
+      tieBreak = args.tiebreak == true, seed = tonumber(args.seed) or 1, look = args.look,
       ffwd = dev and tonumber(args.ffwd) or nil, stop = dev and args.stop or nil,
+      fallAt = dev and args.fallat or nil,
       demo = args.humans == "0",
     })
   end
+  if args.scale == "fit" or args.scale == "integer" then
+    Screen.mode = args.scale
+    Screen.resize()
+  end
+  if dev and args.window then
+    local w, h = tostring(args.window):match("^(%d+)x(%d+)$")
+    if w then
+      love.window.updateMode(tonumber(w), tonumber(h), { resizable = true, minwidth = 200, minheight = 150 })
+      game:resized()
+    end
+  end
   if dev and args.clean then require("src.dev.overlay").showTelemetry = false end
+  if dev and tonumber(args.seq) then
+    seq = { count = tonumber(args.seq), step = tonumber(args.seqstep) or 4, dir = args.seqdir or "seq", n = 0 }
+    love.filesystem.createDirectory(seq.dir)
+  end
   if build.allow_dev and args.smoke and game then require("tools.smoke").install(game, args) end
+  if dev and tonumber(args.perf) and game then require("tools.perf").install(game, args) end
   if args.fullscreen then
     love.window.setFullscreen(true, "desktop")
     game:resized()
@@ -115,6 +141,10 @@ end
 
 function love.update(dt)
   if not game then return end
+  if seq then
+    if seq.n > 0 then game:advanceFixed(seq.step) end
+    return
+  end
   game:update(dt)
 end
 
@@ -122,6 +152,15 @@ function love.draw()
   if not game then return end
   game:draw()
   frames = frames + 1
+  if seq then
+    love.graphics.captureScreenshot(("%s/f%04d.png"):format(seq.dir, seq.n))
+    seq.n = seq.n + 1
+    if seq.n >= seq.count then
+      print("sequence: " .. love.filesystem.getSaveDirectory() .. "/" .. seq.dir)
+      love.event.quit(0)
+    end
+    return
+  end
   local shot = game.dev and tonumber(args.shot)
   if shot and frames == shot then
     love.graphics.captureScreenshot(function(img)

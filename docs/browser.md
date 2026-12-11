@@ -56,3 +56,24 @@ simulation results in our tests. The **OpenResty LuaJIT fork** (Ubuntu's arm64
 `luajit` package) gave different results with its JIT on, and failed with a spurious
 runtime error. Use official LuaJIT for tests and tooling. LÖVE's own bundled LuaJIT on
 macOS and Windows is the official one.
+
+## G2-B re-check (2026-12-11, final G2-B build)
+
+Same method (headless Chromium, ANGLE + SwiftShader software GL, compat build, `make web`, then
+`NODE_PATH=<playwright-core> node tools/web/browser-smoke.js [seconds] [outdir]`). The tool serves `build/web`,
+drives player 1 through the start, and records the game's `[web]` heartbeat every 2 s (fps, tick, state, particles).
+
+| Build | Heartbeats | fps min / avg / max | Errors |
+|---|---|---|---|
+| G2-B production, quiet machine (before the stadium/HUD merge) | 20 | 58 / 59.9 / 60 | 1 harmless 404 |
+| G2-B final (merged), same sandbox, busier | 20 | 34 / 49.3 / 60 | 1 harmless 404 |
+| commit before the merge, same later session | 20 | 40 / 53.6 / 60 | 1 harmless 404 |
+
+What this means: the new assets (64-heading atlas), the sharp-bilinear shader, particles (up to about 420 in flight),
+the animated stadium, lighting and the new HUD all load and run in the browser with no shader or WebGL error. The
+frame rate under software rendering depends on how busy the sandbox is: the pre-merge and merged builds measured
+within noise of each other in the same session, and desktop frame cost was equal too (below). **It is not a measure of
+real browser performance on a GPU and it is not browser acceptance**; audio and real input devices are untested.
+
+Desktop frame cost, same session, Xvfb software GL, 300 frames, two 120 Hz ticks per frame (`--perf=300`):
+pre-merge commit 12.3 to 14.6 ms per frame, merged HEAD 12.5 to 13.7 ms.

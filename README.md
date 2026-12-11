@@ -33,7 +33,8 @@ love .                     # the same as the arcade build exposes it (no dev too
 | Solo handling practice (G0 prototype) | `love . --practice` (`--autopilot` = test driver rides) |
 
 Other options: `--seed=N` (start delays and AI form), `--res=512x384`, `--slide=natural|assisted|hybrid`,
-`--fullscreen`.
+`--fullscreen`, `--look=night` (floodlit variant), `--scale=fit` (largest aspect-correct scale
+instead of whole-number scales; sharp at any window size).
 
 ### Controls (joystick + 2 buttons per player)
 
@@ -62,7 +63,7 @@ combinations may not register. That is a hardware limit, not a game bug; use gam
 
 There are no brakes: lift off the throttle to slow down, and slide sideways to scrub speed.
 
-Esc quits, F11 / Alt+Enter toggles fullscreen. On the result screens press **A** (any player) to continue.
+Esc quits, F11 / Alt+Enter toggles fullscreen, F9 toggles whole-number / fit scaling. On the result screens press **A** (any player) to continue.
 If the window loses focus the heat pauses (press a button to resume); if a gamepad disconnects the heat
 pauses until it is back, or **Enter** lets an AI rider take over.
 

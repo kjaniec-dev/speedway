@@ -108,6 +108,33 @@ function PixelFont.print(text, x, y, color, scale, shadow)
   love.graphics.setFont(prev)
 end
 
+-- Arcade type: text with a solid 1 px (x scale) outline in `outline` (default near-black navy).
+local OUTLINE = { 0.04, 0.05, 0.1, 1 }
+local OFFSETS = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }
+
+function PixelFont.outlined(text, x, y, color, scale, outline)
+  scale = scale or 1
+  text = tostring(text):upper()
+  local prev = love.graphics.getFont()
+  love.graphics.setFont(font)
+  local oc = outline or OUTLINE
+  local a = (color and color[4] or 1)
+  love.graphics.setColor(oc[1], oc[2], oc[3], (oc[4] or 1) * a)
+  x, y = math.floor(x), math.floor(y)
+  for _, o in ipairs(OFFSETS) do
+    love.graphics.print(text, x + o[1] * scale, y + o[2] * scale, 0, scale, scale)
+  end
+  -- drop shadow one step further down gives the letters weight
+  love.graphics.print(text, x, y + 2 * scale, 0, scale, scale)
+  love.graphics.setColor(color or { 1, 1, 1, 1 })
+  love.graphics.print(text, x, y, 0, scale, scale)
+  love.graphics.setFont(prev)
+end
+
+function PixelFont.outlinedCentered(text, cx, y, color, scale, outline)
+  PixelFont.outlined(text, cx - PixelFont.width(tostring(text), scale) / 2, y, color, scale, outline)
+end
+
 function PixelFont.printCentered(text, cx, y, color, scale, shadow)
   local w = PixelFont.width(tostring(text), scale)
   PixelFont.print(text, cx - w / 2, y, color, scale, shadow)

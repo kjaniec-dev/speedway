@@ -1,6 +1,6 @@
 -- Race game (G1): a competition of 1-15 heats for 1-4 human riders plus AI, on one stadium.
 -- Wraps the pure Session (rules, AI, competition) with input, rendering, pause handling
--- and the plain-text screens between heats. Practice (the G0 prototype) lives in
+-- and the result screens between heats (render/screens.lua). Practice (the G0 prototype) lives in
 -- src/practice.lua.
 local Session = require("src.app.session")
 local World = require("src.sim.world")
@@ -13,7 +13,6 @@ local Bikes = require("src.render.bikes")
 local Effects = require("src.render.effects")
 local RaceView = require("src.render.raceview")
 local Screens = require("src.render.screens")
-local PixelFont = require("src.render.pixelfont")
 local Post = require("src.render.post")
 local Screen = require("src.platform.screen")
 local Track = require("src.sim.track")
@@ -23,6 +22,7 @@ Game.__index = Game
 
 local MAX_FRAME = 0.25
 local MIN_SCREEN_TIME = 0.9 -- seconds a result screen cannot be skipped (held buttons)
+Screens.PROMPT_AT = MIN_SCREEN_TIME -- the screens light their prompt when a press starts to count
 
 -- opts: dev, res, profile, humans (slots), heats, difficulty, tieBreak, seed, track,
 --       slideMode, ffwd (ticks), stop (state name), demo
@@ -41,13 +41,28 @@ function Game.new(opts)
   self.autopilot = false
   self.postEnabled = true
   self.acc = 0
+  self.animTime = 0 -- drives the stadium animation (crowd, flags, lamps); never touches the simulation
   self.screenTime = 0
   self.prevPressed = true
   self.trackBuilt = Track.build(self.trackDef)
+  self.drawOrder, self.drawKey = {}, {}
+  self.heartbeat = love.system.getOS() == "Web"
+  self.look = opts.look == "night" and "night" or "day"
   self:newSession(opts.profile or "arcade")
   self:setResolution(opts.res or "640x512")
   if opts.ffwd then self:fastForward(opts.ffwd, opts.stop) end
+  if self.dev then self:devPresentation() end
   return self
+end
+
+-- Dev only, for presentation work and documentation captures (see src/dev/hudfake.lua):
+--   SPEEDWAY_HUD_FAKE=CODE[:slot][@age],...   referee decisions on the HUD
+--   SPEEDWAY_SCREENTIME=SECONDS               time already spent on the result screen (animation progress)
+function Game:devPresentation()
+  local fake = os.getenv("SPEEDWAY_HUD_FAKE")
+  if fake and fake ~= "" then require("src.dev.hudfake").apply(self, fake) end
+  local st = tonumber(os.getenv("SPEEDWAY_SCREENTIME") or "")
+  if st and self.session.state ~= "heat" then self.screenTime = st end
 end
 
 function Game:newSession(profileId)
@@ -66,7 +81,7 @@ function Game:newSession(profileId)
   self.baseParams = Params.build(self.profile)
   self.world = self.session.heat.world
   self.lastState = "heat"
-  if self.effects then self.effects:clear() end
+  if self.effects then self.effects:clear(true) end
   self.acc = 0
   -- a new competition (first start, rematch, profile change): whatever is held right now (the
   -- button that confirmed the rematch) must be let go before it can act as a gameplay input
@@ -78,13 +93,21 @@ function Game:setResolution(res)
   if not love.window.getFullscreen() then Screen.fitWindow() end
   self.res = res
   self.layout = Layout.fit(self.trackBuilt.bounds, res)
+  Bikes.setResolution(res)
   self:rebuildCanvases()
-  self.post = Post.load(Screen.h)
+  self.post = Post.load(Screen.w, Screen.h)
 end
 
 function Game:rebuildCanvases()
-  self.stadium = Stadium.build(self.trackBuilt, self.layout)
-  self.effects = Effects.new(self.layout)
+  self.art = Stadium.build(self.trackBuilt, self.layout, { look = self.look })
+  self.stadium = self.art.base
+  if self.dev then
+    print(("stadium (%s, %s): built in %.0f ms, %d animated items"):format(self.res, self.look, self.art.buildMs,
+      #self.art.anim.items))
+  end
+  self.effects = Effects.new(self.layout, {
+    dirt = self.art.dirt, vscale = Bikes.pxPerMetre() / self.layout.ppm, shake = not self.opts.noshake,
+  })
 end
 
 function Game:resized()
@@ -134,21 +157,67 @@ function Game:resumedFromPause()
   if phase == "grid" or phase == "ready" or phase == "tape" then Devices.requireRelease() end
 end
 
+-- Dev only (--fallat): force one fall at a given world tick, to look at crash art on demand.
+function Game:devFall()
+  local f = self.fallAt
+  if not f then
+    local spec = self.opts.fallAt
+    if type(spec) ~= "string" then return end
+    local t, r, sev = spec:match("^(%d+),?(%d*),?(%a*)$")
+    f = { tick = tonumber(t), rider = tonumber(r) or 2, serious = sev == "serious", done = false }
+    self.fallAt = f
+  end
+  local w = self.session.heat.world
+  if not f.done and w.tick >= f.tick then
+    f.done = true
+    require("src.sim.crash").fall(w, f.rider, "slide", nil, f.serious and 14 or 8)
+  end
+end
+
 function Game:simStep()
+  if self.dev then self:devFall() end
   local s = self.session
   local events = Session.step(s, self:humanActions())
-  self.effects:tick(s.heat.world, World.DT)
+  self.effects:tick(s.heat.world, World.DT, events)
   return events
+end
+
+-- Dev frame-sequence capture: exactly `ticks` simulation steps per drawn frame, no real time.
+function Game:advanceFixed(ticks)
+  self.fixedStep = true
+  self.animTime = self.animTime + ticks * World.DT
+  local s = self.session
+  -- result screens animate on screen time: step it by the same amount of simulated time
+  if s.state ~= "heat" then self.screenTime = self.screenTime + ticks * World.DT end
+  for _ = 1, ticks do
+    if s.state ~= "heat" then break end
+    self:simStep()
+  end
 end
 
 function Game:fastForward(ticks, stop)
   local s = self.session
   local n = 0
+  -- stop = "standings" or "standings@3" (stop at the third time the state is reached)
+  local stopState, stopNth = stop, 1
+  if stop then
+    local name, nth = tostring(stop):match("^(%a+)@(%d+)$")
+    if name then stopState, stopNth = name, tonumber(nth) end
+  end
+  local seen = 0
+  local lastSeen
   while n < ticks do
-    if s.state == stop then break end
+    if s.state ~= lastSeen then
+      lastSeen = s.state
+      if s.state == stopState then seen = seen + 1 end
+    end
+    if s.state == stopState and seen >= stopNth then break end
     if s.state == "heat" then
-      Session.step(s, nil)
+      if self.dev then self:devFall() end
+      local events = Session.step(s, nil)
       n = n + 1
+      -- dev captures: let the visual effects see the last few seconds so dust and marks exist
+      if n > ticks - 600 and s.state == "heat" then self.effects:tick(s.heat.world, World.DT, events) end
     else
       Session.advance(s)
       if s.state == "heat" then self:startedHeat() end
@@ -200,8 +269,21 @@ function Game:updatePauseState()
   return self.paused
 end
 
+-- Browser smoke test (tools/web): a console line every two seconds of real time.
+function Game:heartbeatUpdate(dt)
+  self.beatT = (self.beatT or 0) + dt
+  if self.beatT >= 2 then
+    self.beatT = 0
+    local fx = self.effects
+    print(string.format("[web] fps %d tick %d state %s particles %d res %s look %s", love.timer.getFPS(),
+      self.world.tick, self.session.state, fx and fx.n or 0, self.res, self.look))
+  end
+end
+
 function Game:update(dt)
+  if self.heartbeat then self:heartbeatUpdate(dt) end
   local s = self.session
+  self.animTime = self.animTime + math.min(dt, MAX_FRAME)
   Devices.update() -- ends a release latch as soon as its button is let go, on any screen
   if s.state ~= self.lastState then self:enterState(s.state) end
   if s.state ~= "heat" then
@@ -251,57 +333,98 @@ function Game:drawRace(alpha)
   local L = self.layout
   local s = self.session
   local heat = s.heat
+  local fx = self.effects
   love.graphics.setColor(1, 1, 1)
+  -- the stadium, surface and riders shake together on a crash; the HUD and overlay stay still
+  love.graphics.push()
+  local dx, dy = fx:shakeOffset()
+  love.graphics.translate(dx, dy)
   love.graphics.draw(self.stadium, 0, 0)
-  self.effects:drawMarks()
-  local dirt = self.trackDef.visual and self.trackDef.visual.dirt_outside or { 0.62, 0.44, 0.29 }
-  self.effects:drawDust(dirt)
+  if self.art.drawAnimated then self.art.drawAnimated(self.animTime) end
+  fx:drawMarks()
+  fx:drawDust()
   RaceView.drawGates(L, heat)
-  -- draw lying bikes first so riders pass over them
+  -- lying machines and fallen riders first so riders pass over them
   for i, hr in ipairs(heat.riders) do
     local rr = heat.world.riders[i]
     if not rr.out and rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, fall = rr.fall, ghost = rr.ghost }, alpha, self.params)
+      local bd = fx:body(i, rr)
+      local sctx = self:shadowCtx(rr.bike, alpha)
+      if rr.fall.t < 10 then -- the first instants: the bike is still toppling with the rider on it
+        Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = nil }, i, alpha, sctx)
+      else
+        Bikes.drawWreck(L, { bike = rr.bike, color = hr.color, fall = rr.fall, variant = bd.variant }, alpha, sctx)
+      end
+      Bikes.drawBody(L, bd, hr.color, alpha, sctx)
     end
   end
-  for i, hr in ipairs(heat.riders) do
+  -- standing riders back to front: the one lower on the screen is nearer and covers the one above
+  local order, n = self.drawOrder, 0
+  for i = 1, #heat.riders do
     local rr = heat.world.riders[i]
     if not rr.out and not rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, alpha, self.params)
+      n = n + 1
+      order[n] = i
+      self.drawKey[i] = rr.bike.y -- world y grows up the screen: smaller y = lower on the screen = nearer
     end
   end
+  for k = n + 1, #order do order[k] = nil end
+  for k = 2, n do -- insertion sort, descending world y (4 elements)
+    local v = order[k]
+    local j = k - 1
+    while j >= 1 and self.drawKey[order[j]] < self.drawKey[v] do order[j + 1] = order[j]; j = j - 1 end
+    order[j + 1] = v
+  end
+  for k = 1, n do
+    local i = order[k]
+    local rr, hr = heat.world.riders[i], heat.riders[i]
+    Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, i, alpha, self:shadowCtx(rr.bike, alpha))
+  end
+  fx:drawAir()
   RaceView.drawTape(L, heat)
+  self:drawLighting()
+  love.graphics.pop()
   if self.dev and require("src.dev.overlay").showTelemetry then
     for _, rider in ipairs(heat.world.riders) do Bikes.drawVectors(L, rider, alpha) end
   end
-  local banner
+  local pause
   if self.paused then
-    if self.pauseReason == "focus" then banner = "PAUSED - PRESS A"
-    elseif self.pauseReason == "controller" then banner = "CONTROLLER LOST" else banner = "PAUSED" end
+    pause = (self.pauseReason == "focus" and "focus") or (self.pauseReason == "controller" and "controller") or "pause"
   end
-  RaceView.drawOverlay(L, heat, alpha, { banner = banner })
+  RaceView.drawOverlay(L, heat, alpha, { pause = pause, lostSlots = self.lostSlots })
   RaceView.drawBars(L, s, { hint = self.hint })
-  if self.pauseReason == "controller" then
-    local names = {}
-    for _, slot in ipairs(self.lostSlots or {}) do names[#names + 1] = "P" .. slot end
-    PixelFont.printCentered(table.concat(names, " ") .. ": RECONNECT THE PAD, OR PRESS ENTER (AI TAKES OVER)",
-      L.w / 2, L.oy + 78, { 1, 0.85, 0.25, 1 }, 1)
-  end
+end
+
+-- Shadow settings for the sprite of a bike under the current light (sun by day, the floodlights at
+-- night): { shadowAlpha, extraShadows } as Bikes.draw takes them. The table is reused, never allocated.
+function Game:shadowCtx(bike, alpha)
+  local art = self.art
+  if not art.shadowAt then return nil end
+  local x, y = Bikes.pose(bike, alpha)
+  local sx, sy = Layout.toScreen(self.layout, x, y)
+  return art.shadowAt(sx, sy)
+end
+
+-- Lighting pass (stadium module): daylight depth, or the floodlit look with ambient + light pools
+-- multiplied over the scene and lamp glow added on top.
+function Game:drawLighting()
+  local art = self.art
+  if art.drawLighting then art.drawLighting(self.animTime) end
 end
 
 function Game:draw()
   local s = self.session
   local L = self.layout
-  local alpha = (self.paused or s.state ~= "heat") and 1 or (self.acc / World.DT)
+  local alpha = (self.paused or self.fixedStep or s.state ~= "heat") and 1 or (self.acc / World.DT)
   Screen.begin()
   love.graphics.setColor(1, 1, 1)
   self:drawRace(alpha)
   if s.state == "result" then
-    Screens.heatResult(L, s, self:anyHuman())
+    Screens.heatResult(L, s, self:anyHuman(), self.screenTime)
   elseif s.state == "standings" then
-    Screens.standings(L, s, false, self:anyHuman())
+    Screens.standings(L, s, false, self:anyHuman(), self.screenTime)
   elseif s.state == "final" then
-    Screens.standings(L, s, true, self:anyHuman())
+    Screens.standings(L, s, true, self:anyHuman(), self.screenTime)
   end
   Screen.finish(self.postEnabled and self.post or nil)
   if self.dev then require("src.dev.overlay").draw(self) end
@@ -324,6 +447,7 @@ end
 
 function Game:keypressed(key)
   if key == "escape" then love.event.quit() return end
+  if key == "f9" then Screen.toggleMode() return end
   if key == "f11" or (key == "return" and love.keyboard.isDown("lalt", "ralt")) then
     Screen.toggleFullscreen()
     self:resized()

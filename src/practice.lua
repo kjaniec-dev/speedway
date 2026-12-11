@@ -62,14 +62,16 @@ function Game:setResolution(res)
   self.res = res
   self.trackBuilt = self.trackBuilt or require("src.sim.track").build(self.trackDef)
   self.layout = Layout.fit(self.trackBuilt.bounds, res)
+  Bikes.setResolution(res)
   self:rebuildCanvases()
-  self.post = Post.load(Screen.h)
+  self.post = Post.load(Screen.w, Screen.h)
 end
 
 -- Canvases can be cleared when the window mode changes, so static art is rebuilt.
 function Game:rebuildCanvases()
-  self.stadium = Stadium.build(self.trackBuilt, self.layout)
-  self.effects = Effects.new(self.layout)
+  local art = Stadium.build(self.trackBuilt, self.layout)
+  self.stadium = art.base
+  self.effects = Effects.new(self.layout, { dirt = art.dirt, vscale = Bikes.pxPerMetre() / self.layout.ppm })
 end
 
 function Game:resized()
@@ -99,7 +101,7 @@ function Game:simStep()
   local inputs = { self:inputFor(1) }
   self.recording[#self.recording + 1] = Actions.encode(inputs[1])
   World.step(self.world, inputs)
-  self.effects:tick(self.world, World.DT)
+  self.effects:tick(self.world, World.DT, nil)
 end
 
 function Game:update(dt)
@@ -131,11 +133,11 @@ function Game:draw()
   love.graphics.setColor(1, 1, 1)
   love.graphics.draw(self.stadium, 0, 0)
   self.effects:drawMarks()
-  local dirt = self.trackDef.visual and self.trackDef.visual.dirt_outside or { 0.62, 0.44, 0.29 }
-  self.effects:drawDust(dirt)
-  for _, rider in ipairs(self.world.riders) do
-    Bikes.draw(L, rider, alpha, self.params)
+  self.effects:drawDust()
+  for i, rider in ipairs(self.world.riders) do
+    Bikes.draw(L, rider, i, alpha)
   end
+  self.effects:drawAir()
   if self.dev and require("src.dev.overlay").showTelemetry then
     for _, rider in ipairs(self.world.riders) do Bikes.drawVectors(L, rider, alpha) end
   end

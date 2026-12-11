@@ -213,7 +213,9 @@ return function(T)
         local a, b = mod.build(it2[2]), mod.build(it2[2])
         expect.eq(#a.samples, #b.samples, it2[2])
         for i = 1, #a.samples do
-          if a.samples[i] ~= b.samples[i] then error(it2[2] .. " differs between two bakes at sample " .. i) end
+          local v = a.samples[i]
+          if v ~= b.samples[i] then error(it2[2] .. " differs between two bakes at sample " .. i) end
+          if v ~= v or v == math.huge or v == -math.huge then error(it2[2] .. " has a non-finite sample at " .. i) end
         end
         if haveAssets() then
           local disk = Wav.decode(Scan.read(pathOf({ group = it2[1], id = it2[2] })))

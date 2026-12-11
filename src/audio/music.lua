@@ -159,7 +159,7 @@ function Music:update(dt, ctx)
   if self.current and ctx.events and self.duckCool <= 0 then
     for i = 1, math.min(#ctx.events, 8) do
       local e = ctx.events[i]
-      local kind = type(e) == "table" and (e.kind or e[1]) or e
+      local kind = type(e) == "table" and (e.kind or e.type or e[1]) or e
       if DUCK_EVENTS[kind] then
         out[#out + 1] = { duck = Music.DUCK_DB, hold = Music.DUCK_HOLD, release = Music.DUCK_RELEASE }
         self.duckCool = Music.DUCK_GAP

@@ -217,7 +217,7 @@ B.roost = function(rng, v)
   L.bp(g, 3000, 1.5, 1)
   local out = {}
   for i = 1, #s do out[i] = s[i] * 1.5 + g[i] end
-  return out, { peak = -8 }
+  return out, { peak = -8, fadeOut = 0.1 }
 end
 
 -- Contact and crashes ---------------------------------------------------------------------------------------------
@@ -317,10 +317,10 @@ B.red_flag = function(rng)
   local fl = L.svf(L.noise(rng, 0.4), 900, 1.0, "band")
   L.mix(b, L.mulEnv(fl, function(t) return (0.5 + 0.5 * sin(TAU * 16 * t)) * L.ahr(t, 0.02, 0.2, 0.15) end), 0, 1.2)
   -- low descending horn
-  local h = L.buf(1.1)
+  local h = L.buf(0.9)
   for _, m in ipairs({ 0, 7 }) do
-    local n = L.tone(1.1, function(t) return note(52 + m) * (1 - 0.1 * t / 1.1) end, L.SAW, function(t)
-      return L.ahr(t, 0.04, 0.8, 0.26)
+    local n = L.tone(0.9, function(t) return note(52 + m) * (1 - 0.1 * t / 0.9) end, L.SAW, function(t)
+      return L.ahr(t, 0.04, 0.6, 0.26)
     end, { rate = 5, depth = 0.003, delay = 0.2 })
     L.mix(h, n, 0, 0.6)
   end

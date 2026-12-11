@@ -1,6 +1,6 @@
 -- Race game (G1): a competition of 1-15 heats for 1-4 human riders plus AI, on one stadium.
 -- Wraps the pure Session (rules, AI, competition) with input, rendering, pause handling
--- and the plain-text screens between heats. Practice (the G0 prototype) lives in
+-- and the result screens between heats (render/screens.lua). Practice (the G0 prototype) lives in
 -- src/practice.lua.
 local Session = require("src.app.session")
 local World = require("src.sim.world")
@@ -22,6 +22,7 @@ Game.__index = Game
 
 local MAX_FRAME = 0.25
 local MIN_SCREEN_TIME = 0.9 -- seconds a result screen cannot be skipped (held buttons)
+Screens.PROMPT_AT = MIN_SCREEN_TIME -- the screens light their prompt when a press starts to count
 
 -- opts: dev, res, profile, humans (slots), heats, difficulty, tieBreak, seed, track,
 --       slideMode, ffwd (ticks), stop (state name), demo
@@ -171,8 +172,20 @@ end
 function Game:fastForward(ticks, stop)
   local s = self.session
   local n = 0
+  -- stop = "standings" or "standings@3" (stop at the third time the state is reached)
+  local stopState, stopNth = stop, 1
+  if stop then
+    local name, nth = tostring(stop):match("^(%a+)@(%d+)$")
+    if name then stopState, stopNth = name, tonumber(nth) end
+  end
+  local seen = 0
+  local lastSeen
   while n < ticks do
-    if s.state == stop then break end
+    if s.state ~= lastSeen then
+      lastSeen = s.state
+      if s.state == stopState then seen = seen + 1 end
+    end
+    if s.state == stopState and seen >= stopNth then break end
     if s.state == "heat" then
       local events = Session.step(s, nil)
       n = n + 1

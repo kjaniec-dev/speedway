@@ -110,10 +110,12 @@ local function rankPlate(x, y, w, h, pos, g, text)
   rect(x, y, w, 1)
   text = text or tostring(pos or "-")
   local light = pos and pos <= 3
-  local tw = Bigfont.width("numi", text, g.ns)
-  local th = 11 * g.ns
+  local ns = g.ns
+  while ns > 1 and Bigfont.width("numi", text, ns) > w - 4 do ns = ns - 1 end
+  local tw = Bigfont.width("numi", text, ns)
+  local th = 11 * ns
   Bigfont.print("numi", text, x + floor((w - tw) / 2), y + floor((h - th) / 2),
-    light and { 0.08, 0.09, 0.18, 1 } or WHITE, { outline = false, shadow = not light, scale = g.ns })
+    light and { 0.08, 0.09, 0.18, 1 } or WHITE, { outline = false, shadow = not light, scale = ns })
 end
 
 -- Dark plate for a screen row (slanted left edge feel is carried by the accent strip).
@@ -301,16 +303,20 @@ end
 
 -- Standings ---------------------------------------------------------------------------------------------------------
 
-local function moveArrow(x, y, delta, alpha)
+-- Movement arrow since the previous heat: green up, red down, grey dash. `k` = pixel scale.
+local function moveArrow(x, y, delta, alpha, k)
+  local function row(rx, ry, w)
+    love.graphics.rectangle("fill", x + rx * k, y + ry * k, w * k, k)
+  end
   if delta > 0 then
     love.graphics.setColor(0.35, 1, 0.45, alpha)
-    rect(x + 3, y, 1, 1); rect(x + 2, y + 1, 3, 1); rect(x + 1, y + 2, 5, 1); rect(x, y + 3, 7, 1)
+    row(3, 0, 1); row(2, 1, 3); row(1, 2, 5); row(0, 3, 7)
   elseif delta < 0 then
     love.graphics.setColor(1, 0.35, 0.3, alpha)
-    rect(x, y, 7, 1); rect(x + 1, y + 1, 5, 1); rect(x + 2, y + 2, 3, 1); rect(x + 3, y + 3, 1, 1)
+    row(0, 0, 7); row(1, 1, 5); row(2, 2, 3); row(3, 3, 1)
   else
     love.graphics.setColor(0.6, 0.65, 0.78, alpha * 0.7)
-    rect(x + 1, y + 1, 5, 2)
+    row(1, 1, 5)
   end
 end
 
@@ -324,7 +330,8 @@ local function standingsRow(L, g, row, rowY, x, w, e, t, humans, final, baseT)
   rowPlate(x, rowY, w, h, kind)
   local pad = g.big and 4 or 3
   rankPlate(x + pad, rowY + pad, g.rank, h - 2 * pad, row.pos, g, Format.place(row.pos, row.tied))
-  moveArrow(x + pad + g.rank + 4, rowY + floor(h / 2) - 2, final and 0 or row.delta, e)
+  local ak = g.big and 2 or 1
+  moveArrow(x + pad + g.rank + 4, rowY + floor(h / 2) - 2 * ak, final and 0 or row.delta, e, ak)
   local hx = x + pad + g.rank + (g.big and 18 or 14)
   local hh = 11 * g.hs
   Icons.helmet(hx, rowY + floor((h - hh) / 2), helmet(row.color), g.hs)
@@ -406,7 +413,7 @@ local function gatesPanel(L, g, y, c, fade)
     Bigfont.print("num", tostring(rd.gate), cx + 6, cy + floor((ph - 22 - 11) / 2), { 1, 1, 1, fade },
       { outline = false, shadow = true })
     Icons.helmet(cx + 22, cy + floor((ph - 22 - 11) / 2), helmet(rd.color), 1)
-    local label = rd.human and (rd.name or "") or rd.name
+    local label = rd.human and Present.humanLabel(rd.slot, humanCount(list)) or rd.name
     PixelFont.print(Format.fit(label, cell - 6 - 42, 1), cx + 40, cy + floor((ph - 22 - 7) / 2),
       rd.human and { GOLD[1], GOLD[2], GOLD[3], fade } or { 1, 1, 1, fade }, 1, false)
   end

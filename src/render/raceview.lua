@@ -47,9 +47,9 @@ local function zones(L)
     cx = L.w / 2, cy = cy, H = H,
     board = cy - H + 2,       -- gantry + lap board
     banner = cy - H + (L.w >= 640 and 50 or 42), -- main banner (up to 36 px)
-    lines = cy - H + (L.w >= 640 and 90 or 82),  -- hints and compact decision lines
+    lines = cy - H + (L.w >= 640 and 98 or 90),  -- hints and compact decision lines
     big = L.w >= 640,
-    maxW = (L.w >= 640) and 330 or 270,
+    maxW = (L.w >= 640) and 400 or 320,
   }
 end
 
@@ -392,8 +392,8 @@ local function drawCard(L, session, heat, x, y, cw, ch, row, humans, t)
   local chipW, chipH = big and 18 or 13, ch - 4
   Ui.numChip(x + 2, y + 2, chipW, chipH, hr.color, row.pos and tostring(row.pos) or "-")
   local tx = x + chipW + 6
-  local r1 = y + (big and 4 or 2)
-  local r2 = y + (big and 14 or 11)
+  local r1 = y + (big and 3 or 1)
+  local r2 = y + (big and 12 or 9)
   -- row 1: human badge or the rider name; penalty and warnings on the right
   local right = x + cw - 4
   if hr.penalty > 0 then
@@ -430,7 +430,7 @@ local function drawCard(L, session, heat, x, y, cw, ch, row, humans, t)
   local total = heat.laps * heat.track.length
   local prog = hr.finished and 1 or Tween.clamp01(rr.dist / total)
   local bx, bw = tx, x + cw - 4 - tx
-  local by = big and (y + ch - 4) or (y + ch - 2)
+  local by = big and (y + ch - 3) or (y + ch - 1)
   local bh = big and 2 or 1
   love.graphics.setColor(0, 0, 0, 0.55)
   rect(bx, by, bw, bh)
@@ -493,13 +493,14 @@ local function drawBigBanner(Z, y, o)
   local maxW = Z.maxW
   local useCaps = Bigfont.width("capsi", head) <= maxW - 70
   local hw = useCaps and Bigfont.width("capsi", head) or PixelFont.width(head, 2)
-  if sub then sub = Format.fit(sub, maxW - 24, 1) end
-  local subW = sub and PixelFont.width(sub, 1) or 0
+  local subLines = sub and Format.wrap(sub, maxW - 24, 1, 2) or {}
+  local subW = 0
+  for _, ln in ipairs(subLines) do subW = max(subW, PixelFont.width(ln, 1)) end
   local helm = o.rider and 17 or 0
   local iconW = o.icon and 30 or 0
   local textW = max(hw + helm, subW)
   local w = min(maxW + 40, iconW + textW + 26)
-  local h = sub and 36 or 26
+  local h = 26 + 9 * #subLines + (#subLines > 0 and 1 or 0)
   local grow, alpha = Tween.envelope(o.age, o.life, Banners.GROW, Banners.FADE)
   if alpha <= 0 then return end
   local e = Tween.outBack(grow)
@@ -542,7 +543,7 @@ local function drawBigBanner(Z, y, o)
     Icons.draw(o.icon, x + 8 + floor((26 - iw) / 2), y + floor((h - ih) / 2), 1, alpha)
     tx = x + 8 + 26 + 8
   end
-  local ty = y + (sub and 5 or 6)
+  local ty = y + (#subLines > 0 and 5 or 6)
   if o.rider then
     Icons.helmet(tx, ty + 1, helmetColor(o.rider), 1)
     tx = tx + 17
@@ -555,7 +556,9 @@ local function drawBigBanner(Z, y, o)
   else
     PixelFont.outlined(head, tx, ty, hc, 2)
   end
-  if sub then PixelFont.print(sub, tx - (o.rider and 17 or 0), y + h - 12, { 1, 1, 1, alpha }, 1, true) end
+  for k, ln in ipairs(subLines) do
+    PixelFont.print(ln, tx - (o.rider and 17 or 0), y + 22 + (k - 1) * 9, { 1, 1, 1, alpha }, 1, true)
+  end
 end
 
 -- One compact line: icon, then text on a dark pill.
@@ -652,7 +655,7 @@ local function drawMessages(L, heat, Z, humanSlot)
     if hint then
       local blink = (heat.phase ~= "racing") or (floor(love.timer.getTime() * 4) % 2 == 0)
       if blink then
-        local lines = Format.wrap(hint, Z.maxW + 40, 1, 2)
+        local lines = Format.wrap(hint, Z.maxW, 1, 2)
         for _, line in ipairs(lines) do
           PixelFont.outlinedCentered(line, Z.cx, lineY, YELLOW, 1)
           lineY = lineY + 11

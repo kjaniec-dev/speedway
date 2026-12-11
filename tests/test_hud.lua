@@ -7,6 +7,7 @@ local Declutter = require("src.render.declutter")
 local Banners = require("src.render.banners")
 local Present = require("src.render.present")
 local PixelFont = require("src.render.pixelfont")
+local Icons = require("src.render.icons")
 local Session = require("src.app.session")
 local World = require("src.sim.world")
 
@@ -88,6 +89,19 @@ return function(T)
       expect.eq(Bigfont.width("num", "1", 2), 14)
       expect.eq(Bigfont.height("caps"), 14)
       expect.eq(Bigfont.width("caps", "ab"), Bigfont.width("caps", "AB"))
+    end)
+  end)
+
+  describe("icons", function()
+    it("defines rectangular bitmaps with known colours for every banner icon", function()
+      for _, spec in pairs(Banners.SPEC) do expect.truthy(Icons.DEFS[spec.icon], "missing icon " .. spec.icon) end
+      for _, name in ipairs(Icons.NAMES) do
+        local d = Icons.DEFS[name]
+        for y, row in ipairs(d) do expect.eq(#row, #d[1], name .. " row " .. y) end
+        local w, h = Icons.size(name)
+        expect.eq(w, #d[1] + 2)
+        expect.eq(h, #d + 2)
+      end
     end)
   end)
 

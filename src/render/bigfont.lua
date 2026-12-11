@@ -166,7 +166,7 @@ local function bakeFace(kind)
       local off = (h > 1) and floor((h - y) * S / (h - 1) + 0.5) or 0
       local row = rows[y]
       -- vertical bevel: bright top, darker bottom, 1 px lit top edge of every stroke
-      local v = 1 - 0.34 * (y - 1) / (h - 1)
+      local v = 1 - 0.24 * (y - 1) / (h - 1)
       for x = 1, c.gw do
         if row:sub(x, x) == "#" then
           local px = c.x + PAD + off + x - 1

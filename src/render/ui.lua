@@ -201,29 +201,36 @@ function Ui.logo(x, y, alpha)
   return w + 4 + 26
 end
 
--- Screen backdrop: a pre-rendered navy gradient with soft diagonal speed stripes, header and footer
--- bands. Built once per logical size.
+-- Screen backdrop: a navy gradient with soft diagonal speed stripes and a vignette, drawn once per
+-- logical size into a canvas with plain rectangles and polygons (cheap in every runtime, the
+-- browser build included).
 local backdrops = {}
 
 local function buildBackdrop(w, h)
-  local data = love.image.newImageData(w, h)
-  data:mapPixel(function(x, y)
+  local prev = love.graphics.getCanvas()
+  local cv = love.graphics.newCanvas(w, h)
+  cv:setFilter("nearest", "nearest")
+  love.graphics.push("all")
+  love.graphics.origin()
+  love.graphics.setCanvas(cv)
+  love.graphics.clear(0, 0, 0, 1)
+  love.graphics.setBlendMode("alpha")
+  for y = 0, h - 1, 4 do
     local t = y / h
-    local r, g, b = 0.07 - 0.05 * t, 0.10 - 0.07 * t, 0.22 - 0.15 * t
-    -- soft diagonal stripes (45 degrees), a little brighter towards the top
-    local d = (x + y) % 56
-    if d < 14 then
-      local k = 0.025 + 0.025 * (1 - t)
-      r, g, b = r + k, g + k, b + k * 1.6
-    end
-    -- vignette
-    local vx, vy = (x / w - 0.5) * 2, (y / h - 0.5) * 2
-    local v = 1 - 0.28 * (vx * vx + vy * vy) / 2
-    return r * v, g * v, b * v, 1
-  end)
-  local img = love.graphics.newImage(data)
-  img:setFilter("nearest", "nearest")
-  return img
+    love.graphics.setColor(0.07 - 0.05 * t, 0.10 - 0.07 * t, 0.22 - 0.15 * t, 1)
+    love.graphics.rectangle("fill", 0, y, w, 4)
+  end
+  for k = -h, w, 56 do
+    love.graphics.setColor(0.3, 0.45, 1, 0.07)
+    love.graphics.polygon("fill", k, 0, k + 14, 0, k + 14 + h, h, k + h, h)
+  end
+  for i = 0, 23 do
+    love.graphics.setColor(0, 0, 0, 0.012 * (24 - i))
+    love.graphics.rectangle("line", i + 0.5, i + 0.5, w - 2 * i - 1, h - 2 * i - 1)
+  end
+  love.graphics.setCanvas(prev)
+  love.graphics.pop()
+  return cv
 end
 
 function Ui.backdrop(L, alpha)

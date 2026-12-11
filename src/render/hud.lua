@@ -1,5 +1,7 @@
 -- In-game HUD drawn on the logical canvas with the pixel font (G0: practice timing).
 local PixelFont = require("src.render.pixelfont")
+local Bigfont = require("src.render.bigfont")
+local Ui = require("src.render.ui")
 local World = require("src.sim.world")
 local Laps = require("src.sim.laps")
 
@@ -25,19 +27,21 @@ function Hud.draw(L, world, opts)
   local rider = world.riders[1]
   local laps = rider.laps
   local b = rider.bike
-  love.graphics.setColor(0, 0, 0, 0.55)
-  love.graphics.rectangle("fill", 0, 0, L.w, L.hudTop - 4)
-  love.graphics.rectangle("fill", 0, L.h - L.hudBottom + 3, L.w, L.hudBottom - 3)
+  Ui.gradient(0, 0, L.w, L.hudTop - 4, { 0.09, 0.12, 0.24 }, { 0.02, 0.03, 0.08 }, 0.96)
+  Ui.gradient(0, L.h - L.hudBottom + 3, L.w, L.hudBottom - 3, { 0.05, 0.07, 0.15 }, { 0.02, 0.03, 0.07 }, 0.96)
 
   local y = 4
   local cur = laps.started and (world.tick - laps.lapStart) or nil
-  PixelFont.print("LAP " .. (laps.lap + 1), 6, y, WHITE)
-  PixelFont.print("TIME " .. fmtTime(cur), 6, y + 10, laps.valid and WHITE or DIM)
-  PixelFont.print("LAST " .. fmtTime(laps.lastLap), 110, y, DIM)
-  PixelFont.print("BEST " .. fmtTime(laps.bestLap), 110, y + 10, PURPLE)
+  -- lap number and the running lap time in big numerals
+  PixelFont.print("LAP", 6, y - 1, DIM, 1, false)
+  Bigfont.print("numi", tostring(laps.lap + 1), 28, y - 2, WHITE, { outline = false, shadow = true })
+  Bigfont.print("num", fmtTime(cur), 46, y + 1, laps.valid and WHITE or DIM,
+    { outline = false, shadow = true })
+  PixelFont.print("LAST " .. fmtTime(laps.lastLap), 126, y, DIM)
+  PixelFont.print("BEST " .. fmtTime(laps.bestLap), 126, y + 10, PURPLE)
 
   -- sector splits of the current lap vs personal best
-  local x = 220
+  local x = 232
   for s = 1, Laps.SECTORS do
     local t = laps.currentSectors[s]
     local best = laps.bestSectors[s]

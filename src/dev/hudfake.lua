@@ -1,7 +1,8 @@
 -- Dev only: put referee decisions on the HUD without having to cause them, for presentation work and
 -- documentation captures. Set SPEEDWAY_HUD_FAKE to a comma list of  CODE[:slot][@age_seconds]  items,
 -- for example  TIME_PENALTY:2@0.4,CRASH:1@1.5,WARNING:3  (age defaults to 0.3 s, slot to 1).
--- `PHASE=stopped` also puts the heat into the red-flag phase. The decisions have the wording the referee
+-- `PHASE=stopped` also puts the heat into the red-flag phase; `HUMAN=2` marks a rider as human on
+-- screen only; `PAUSE=dev|focus|controller` shows a pause banner. The decisions have the wording the referee
 -- uses (src/sim/referee.lua). Nothing here touches the simulation rules, only the decision list shown.
 local World = require("src.sim.world")
 
@@ -25,8 +26,21 @@ local TEXT = {
 function Fake.apply(game, spec)
   local heat = game.session.heat
   for item in tostring(spec):gmatch("[^,]+") do
-    if item:match("^PHASE=") then
+    if item:match("^HUMAN=") then
+      -- cosmetic only: show this rider as a human (badge, frame, tag) although the AI rides it
+      local slot = tonumber(item:match("^HUMAN=(%d)"))
+      if slot and heat.riders[slot] then heat.riders[slot].human = true end
+    elseif item:match("^PAUSE=") then
+      local kind = item:match("^PAUSE=(%w+)")
+      if kind == "controller" then
+        -- pretend the pad of slot 1 is gone: the game pauses itself with the CONTROLLER LOST banner
+        game.lostPads = function() return { 1 } end
+      else
+        game.paused, game.pauseReason = true, kind
+      end
+    elseif item:match("^PHASE=") then
       heat.phase = item:match("^PHASE=(%w+)")
+      heat.phaseTick = 0
     else
       local code, slot, age = item:match("^([A-Z_]+):?(%d*)@?([%d%.]*)$")
       local text = TEXT[code]

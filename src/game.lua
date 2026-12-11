@@ -41,6 +41,7 @@ function Game.new(opts)
   self.autopilot = false
   self.postEnabled = true
   self.acc = 0
+  self.animTime = 0 -- drives the stadium animation (crowd, flags, lamps); never touches the simulation
   self.screenTime = 0
   self.prevPressed = true
   self.trackBuilt = Track.build(self.trackDef)
@@ -149,6 +150,7 @@ end
 -- Dev frame-sequence capture: exactly `ticks` simulation steps per drawn frame, no real time.
 function Game:advanceFixed(ticks)
   self.fixedStep = true
+  self.animTime = self.animTime + ticks * World.DT
   local s = self.session
   for _ = 1, ticks do
     if s.state ~= "heat" then break end
@@ -219,6 +221,7 @@ end
 
 function Game:update(dt)
   local s = self.session
+  self.animTime = self.animTime + math.min(dt, MAX_FRAME)
   Devices.update() -- ends a release latch as soon as its button is let go, on any screen
   if s.state ~= self.lastState then self:enterState(s.state) end
   if s.state ~= "heat" then
@@ -275,6 +278,7 @@ function Game:drawRace(alpha)
   local dx, dy = fx:shakeOffset()
   love.graphics.translate(dx, dy)
   love.graphics.draw(self.stadium, 0, 0)
+  if self.art.drawAnimated then self.art.drawAnimated(self.animTime) end
   fx:drawMarks()
   fx:drawDust()
   RaceView.drawGates(L, heat)
@@ -282,13 +286,15 @@ function Game:drawRace(alpha)
   for i, hr in ipairs(heat.riders) do
     local rr = heat.world.riders[i]
     if not rr.out and rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, fall = rr.fall, ghost = rr.ghost }, i, alpha)
+      Bikes.draw(L, { bike = rr.bike, color = hr.color, fall = rr.fall, ghost = rr.ghost }, i, alpha,
+        self:shadowCtx(rr.bike, alpha))
     end
   end
   for i, hr in ipairs(heat.riders) do
     local rr = heat.world.riders[i]
     if not rr.out and not rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, i, alpha)
+      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, i, alpha,
+        self:shadowCtx(rr.bike, alpha))
     end
   end
   fx:drawAir()
@@ -313,16 +319,21 @@ function Game:drawRace(alpha)
   end
 end
 
--- Floodlit look: ambient + light pools multiplied over the scene, lamp glow added on top.
+-- Shadow settings for the sprite of a bike under the current light (sun by day, the floodlights at
+-- night): { shadowAlpha, extraShadows } as Bikes.draw takes them. The table is reused, never allocated.
+function Game:shadowCtx(bike, alpha)
+  local art = self.art
+  if not art.shadowAt then return nil end
+  local x, y = Bikes.pose(bike, alpha)
+  local sx, sy = Layout.toScreen(self.layout, x, y)
+  return art.shadowAt(sx, sy)
+end
+
+-- Lighting pass (stadium module): daylight depth, or the floodlit look with ambient + light pools
+-- multiplied over the scene and lamp glow added on top.
 function Game:drawLighting()
   local art = self.art
-  if not art.light then return end
-  love.graphics.setBlendMode("multiply", "premultiplied")
-  love.graphics.setColor(1, 1, 1, 1)
-  love.graphics.draw(art.light, 0, 0)
-  love.graphics.setBlendMode("add")
-  love.graphics.draw(art.glow, 0, 0)
-  love.graphics.setBlendMode("alpha")
+  if art.drawLighting then art.drawLighting(self.animTime) end
 end
 
 function Game:draw()

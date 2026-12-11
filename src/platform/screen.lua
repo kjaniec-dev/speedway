@@ -31,15 +31,28 @@ function Screen.fitWindow()
   Screen.resize()
 end
 
+-- Device pixels per logical pixel for a window of pw x ph device pixels (pure, unit-tested).
+-- "integer" uses whole numbers once the window is at least the logical size; "fit" is the largest
+-- aspect-correct scale, fractional when needed (the presentation shader keeps it sharp).
+function Screen.scaleFor(pw, ph, lw, lh, mode)
+  local s = math.min(pw / lw, ph / lh)
+  if mode == "integer" and s >= 1 then s = math.floor(s) end
+  return s
+end
+
+-- Centred letterbox offset (device pixels, whole numbers) of the scaled image.
+function Screen.offsetFor(pw, ph, lw, lh, s)
+  return math.floor((pw - lw * s) / 2), math.floor((ph - lh * s) / 2)
+end
+
 function Screen.resize()
   local pw, ph = love.graphics.getPixelDimensions()
   local dpi = love.graphics.getDPIScale()
-  local s = math.min(pw / Screen.w, ph / Screen.h)
-  if Screen.mode == "integer" and s >= 1 then s = math.floor(s) end
+  local s = Screen.scaleFor(pw, ph, Screen.w, Screen.h, Screen.mode)
   Screen.deviceScale = s
   scale = s / dpi
-  ox = math.floor((pw - Screen.w * s) / 2) / dpi
-  oy = math.floor((ph - Screen.h * s) / 2) / dpi
+  local dx, dy = Screen.offsetFor(pw, ph, Screen.w, Screen.h, s)
+  ox, oy = dx / dpi, dy / dpi
 end
 
 function Screen.canvas()

@@ -87,6 +87,7 @@ local FILES = {
   "tests.test_baseline",
   "tests.test_assets",
   "tests.test_fallen",
+  "tests.test_screen",
 }
 
 function T.run(filter)

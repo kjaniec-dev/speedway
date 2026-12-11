@@ -102,7 +102,7 @@ window, so the 512x384 frames appear at 2x.
   1:1 is acceptable but the jacket/helmet separation is the first thing I would tune with your feedback.
 - The "down" pose is a stand-in. Crash frames read as a pile-up, not yet as a rider lying beside a bike.
 - Heading is quantised to 7.5 degrees; a slow slide shows a one-step jump now and then (can add 64 headings if you dislike it).
-- The floodlit variant is a lighting evaluation and currently too subtle to read as night; it will be strengthened in G2-B.
+- The floodlit variant is a lighting evaluation and is still restrained (no bloom pass, only glow sprites); it will be refined in G2-B.
 - Not run: browser, native macOS, gamepads, performance measurement. Everything here was captured and tested in a headless
   Linux sandbox (software GL).
 

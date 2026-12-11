@@ -48,6 +48,6 @@ return {
 
   look = {
     day = { ambient = nil },
-    night = { ambient = "#4a5578", pool = "#fff1d0", poolStrength = 0.95 },
+    night = { ambient = "#262e52", pool = "#fff1d0", poolStrength = 1.25 },
   },
 }

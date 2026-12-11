@@ -757,7 +757,7 @@ function RaceView.drawBars(L, session, opts)
   love.graphics.setColor(pc[1], pc[2], pc[3], 0.9)
   rect(0, L.h - L.hudBottom + 2, L.w, 1)
   local by = L.h - L.hudBottom + 3 + floor((L.hudBottom - 10) / 2)
-  PixelFont.print("SPEEDWAY '96", 6, by, GOLD, 1, true)
+  PixelFont.print("SPEEDWAY", 6, by, GOLD, 1, true)
   local hint = opts and opts.hint or "<> STEER   A THROTTLE   B CLUTCH, THEN SLIDE"
   PixelFont.printCentered(hint, L.w / 2 + (big and 30 or 36), by, DIM, 1, false)
 end

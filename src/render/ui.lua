@@ -1,5 +1,5 @@
 -- Arcade UI toolkit shared by the race HUD and the screens: bevelled gradient panels, slanted
--- (italic-feel) plates, helmet chips, striped hazard borders, the SPEEDWAY '96 logo lockup and the
+-- (italic-feel) plates, helmet chips, striped hazard borders, the SPEEDWAY logo lockup and the
 -- pre-rendered screen backdrop. Everything draws at the logical resolution with whole-pixel geometry.
 local PixelFont = require("src.render.pixelfont")
 local Bigfont = require("src.render.bigfont")
@@ -182,23 +182,13 @@ function Ui.chevrons(x, y, h, n, color, dir)
   end
 end
 
--- SPEEDWAY '96 logo lockup: gold italic outlined type with a red year plate. Returns its width.
-function Ui.logoWidth() return Bigfont.width("capsi", "SPEEDWAY") + 30 end
+-- SPEEDWAY logo lockup: gold italic outlined type, no year plate (decision D1). Returns its width.
+function Ui.logoWidth() return Bigfont.width("capsi", "SPEEDWAY") end
 
 function Ui.logo(x, y, alpha)
   alpha = alpha or 1
-  local w = Bigfont.width("capsi", "SPEEDWAY")
   Bigfont.print("capsi", "SPEEDWAY", x, y, { 1, 0.86, 0.22, alpha })
-  -- year plate
-  local px = x + w + 4
-  love.graphics.setColor(0, 0, 0, 0.8 * alpha)
-  Ui.slant(px - 1, y + 3, 26, 14, 3)
-  love.graphics.setColor(0.93, 0.25, 0.2, alpha)
-  Ui.slant(px, y + 4, 24, 12, 3)
-  love.graphics.setColor(1, 1, 1, 0.4 * alpha)
-  rect(px + 3, y + 4, 21, 1)
-  Bigfont.print("numi", "'96", px + 3, y + 5, { 1, 1, 1, alpha }, { outline = false, shadow = true })
-  return w + 4 + 26
+  return Ui.logoWidth()
 end
 
 -- Screen backdrop: a navy gradient with soft diagonal speed stripes and a vignette, drawn once per

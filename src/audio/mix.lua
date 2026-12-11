@@ -9,14 +9,14 @@
 local Mix = {}
 Mix.__index = Mix
 
-local floor, max, min = math.floor, math.max, math.min
+local max, min = math.max, math.min
 
 Mix.BUSES = { "engines", "effects", "crowd", "music" }
 
 Mix.DEFAULTS = { master = 8, engines = 8, effects = 8, crowd = 6, music = 6, muted = false, music_in_race = false }
 
 -- Per-bus factors applied on top of the user volume (set from the measured budget).
-Mix.NOMINAL = { engines = 0.50, effects = 0.55, crowd = 0.40, music = 0.45 }
+Mix.NOMINAL = { engines = 0.17, effects = 0.55, crowd = 0.40, music = 0.45 }
 Mix.MUSIC_RACE = 0.40 -- music is this much quieter during a race (-8 dB) when music_in_race is on
 
 local function taper(step)

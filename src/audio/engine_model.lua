@@ -54,7 +54,7 @@ EngineModel.PARAMS = {
   droop = 0.05,          -- rpm share lost with the throttle fully closed (engine braking)
   loadAttack = 0.040,    -- s
   loadRelease = 0.090,   -- s
-  idleLoad = 0.55,       -- load floor at idle (an idling engine fires: it does not crackle in overrun)
+  idleLoad = 0.75,       -- load floor at idle (an idling engine fires: it does not crackle in overrun)
   aliveFall = 0.070,     -- s: gain collapse time at a crash (<= 80 ms)
   aliveRise = 0.300,     -- s: fade-in after a restart
   crashSpike = 0.28,     -- pitch spike (share) at a crash
@@ -196,8 +196,8 @@ function EngineModel.update(m, dt, inp)
   m.overrun = clamp((1 - m.load) * clamp((m.rpm - 3500) / 4500, 0, 1), 0, 1)
 
   -- loudness -------------------------------------------------------------------------------------------------
-  local gRpm = 0.38 + 0.62 * rpmN ^ 0.9
-  local gLoad = 0.80 + 0.20 * m.load
+  local gRpm = 0.42 + 0.58 * rpmN ^ 0.9
+  local gLoad = 0.90 + 0.10 * m.load
   m.gain = gRpm * gLoad * m.aliveGain
   if inp.stopped then m.gain = m.gain * 0.85 end
 

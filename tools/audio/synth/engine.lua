@@ -54,9 +54,10 @@ local P = {
     },
   },
   offShapeDelta = { 2, 3, 1, -1, -3, -6, -8 }, -- the overrun is duller and boomier than the firing sound
-  loopRmsDb = -17,       -- ON loops are normalised to this RMS (dBFS) unless the peak limit bites first
+  limitKnee = 0.30,      -- soft limiter knee as a share of the loop's peak (see softLimit)
+  loopRmsDb = -15,       -- ON loops are normalised to this RMS (dBFS) unless the peak limit bites first
   peakLimitDb = -1.5,
-  offRelDb = -5,         -- OFF loops sit this far below the ON loops
+  offRelDb = -4,        -- OFF loops sit this far below the ON loops
 }
 
 return function(ctx)
@@ -288,6 +289,21 @@ return function(ctx)
     end
   end
 
+  -- Soft limiter on the finished loop: keeps the crest factor of the pulse peaks in check (the mix has no limiter of
+  -- its own), so the loops can be louder in RMS for the same peak. Knee at `kneeDb` below the RMS-normalised level.
+  local function softLimit(y, knee)
+    local pk = DSP.peak(y)
+    local t = pk * knee
+    for i = 1, #y do
+      local v = y[i]
+      local a = v < 0 and -v or v
+      if a > t then
+        a = t + (pk - t) * 0.6 * (1 - exp(-(a - t) / ((pk - t) * 0.6)))
+        y[i] = v < 0 and -a or a
+      end
+    end
+  end
+
   local function normaliseTo(y, rmsDb, peakDb)
     local pk, rms = DSP.peak(y), DSP.rms(y)
     local g = min(DSP.fromDb(rmsDb) / max(rms, 1e-9), DSP.fromDb(peakDb) / max(pk, 1e-9))
@@ -360,12 +376,11 @@ return function(ctx)
       target[b] = ch.shape[b] + x * ch.shapeTop[b] + (layer == "off" and P.offShapeDelta[b] or 0)
     end
     matchShape(out, target)
+    softLimit(out, P.limitKnee)
     if layer == "on" then
       gainRef.v = normaliseTo(out, P.loopRmsDb, P.peakLimitDb)
     else
-      DSP.scale(out, gainRef.v * DSP.fromDb(P.offRelDb))
-      local pk = DSP.peak(out)
-      if pk > DSP.fromDb(P.peakLimitDb) then DSP.scale(out, DSP.fromDb(P.peakLimitDb) / pk) end
+      normaliseTo(out, P.loopRmsDb + P.offRelDb, P.peakLimitDb)
     end
     return out, { pulses = K, rpm = 120 * K * RATE / L, anchor = anchor }
   end

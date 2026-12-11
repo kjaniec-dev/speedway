@@ -203,7 +203,7 @@ local function gotoState(m, cmds, new, kind)
   m.state, m.t = new, 0
   markChanged(m)
   m.x.idleT, m.x.joinWin, m.x.prevCountdown = 0, 0, nil
-  m.transition = { kind = kind or "wipe", t = 0, toState = new }
+  m.transition = { kind = kind or "wipe", t = 0, toState = new, dur = m.cfg.ui.transition }
   for slot = 1, 4 do m.seats[slot].idleWarn = false end
 end
 
@@ -288,7 +288,7 @@ local function setPage(m, cmds, idx)
   local pages = m.cfg.attract.pages
   m.pageIndex = (idx - 1) % #pages + 1
   m.page, m.pageT = pages[m.pageIndex], 0
-  m.transition = { kind = "fade", t = 0, toState = "attract" }
+  m.transition = { kind = "fade", t = 0, toState = "attract", dur = m.cfg.attract.crossfade }
   if m.page == "demo" then startDemo(m, cmds) end
 end
 
@@ -881,7 +881,7 @@ function Machine.update(m, dt, events, ctx)
     if m.notice.t >= cfg.ui.notice then m.notice = nil end
   end
   if m.transition then
-    m.transition.t = m.transition.t + dt / cfg.ui.transition
+    m.transition.t = m.transition.t + dt / (m.transition.dur or cfg.ui.transition)
     if m.transition.t >= 1 then m.transition = nil end
   end
   for slot = 1, 4 do

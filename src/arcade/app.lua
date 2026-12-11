@@ -86,10 +86,17 @@ function App.new(args)
   self.audioMode = "silent"
   self.AS = try("src.render.arcade_screens")
   local Audio = try("src.audio")
-  if Audio and Audio.newLove then
-    local ok, a = pcall(Audio.newLove,
-      { settings = self.settings, config = self.cfg, volumes = self.machine.audio, seed = baseSeed })
-    if ok then self.audio = a else print("[arcade] audio disabled: " .. tostring(a)) end
+  local BackendLove = try("src.audio.backend_love")
+  local manifest = try("assets.audio.manifest")
+  if Audio and BackendLove and manifest and love.audio then
+    local ok, a = pcall(Audio.new, { backend = BackendLove.new(love), manifest = manifest, config = self.cfg,
+      settings = self.machine.audio, seed = baseSeed })
+    if ok then
+      self.audio = a
+      a:setVolumes(self.machine.audio)
+    else
+      print("[arcade] audio disabled: " .. tostring(a))
+    end
   end
   print(("[arcade] start: base seed %d, %s build%s"):format(baseSeed, self.allowDev and "development" or "production",
     self.audio and ", audio on" or ", no audio module"))
@@ -249,7 +256,7 @@ function App:update(dt)
   if self.audio then
     local aok, err = pcall(self.audio.update, self.audio, dt, {
       mode = self.audioMode, session = self.sessionLive and game.session or nil, events = self.frameEvents,
-      humans = self.humans, paused = m.paused, screenT = m.t, demo = self.demo,
+      humans = self.humans, paused = m.paused, screenT = m.t, demo = self.demo, page = m.page,
     })
     if not aok and not self.audioErr then self.audioErr = err; print("[arcade] audio error: " .. tostring(err)) end
   end

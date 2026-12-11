@@ -41,7 +41,7 @@ local function emit(cmds, c) cmds[#cmds + 1] = c end
 local function cue(cmds, name) cmds[#cmds + 1] = { cmd = "cue", name = name } end
 
 local function normaliseAudio(a)
-  local out = { master = 8, engines = 8, effects = 8, crowd = 8, music = 8, muted = false, music_in_race = false }
+  local out = { master = 10, engines = 9, effects = 9, crowd = 7, music = 7, muted = false, music_in_race = false }
   if type(a) == "table" then
     for k in pairs(VOLUME_KEYS) do
       local v = tonumber(a[k])

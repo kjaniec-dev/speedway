@@ -12,6 +12,7 @@
 --   lost      controller lost on a seat during the heat (pause, replug resumes; no keyboard needed)
 --   records   a perfect "human" (the AI drives seat 1) sets a heat time and laps: persisted (run twice with
 --             --smoke=records and a shared XDG_DATA_HOME: the second run must read the entries back)
+--   audiorec  one loop in real time (for recording the audio of the real game)
 --   repeat    N full loops (--rounds=N, default 3) with timers at 0.05: bounded memory and counters across sessions
 local SmokeArcade = {}
 
@@ -300,6 +301,12 @@ function SmokeArcade.install(app, args)
     scenarios.loop()
   end
 
+  -- real-time pass of one loop for recording the audio of the real game (tools/audio/capture/arcade.sh)
+  function scenarios.audiorec()
+    rounds = 1
+    scenarios.loop()
+  end
+
   local run = scenarios[scenarioName == "repeat" and "repeat_loop" or scenarioName]
   if not run then
     io.stdout:write("unknown arcade smoke scenario '" .. tostring(scenarioName) .. "'\n")
@@ -314,9 +321,10 @@ function SmokeArcade.install(app, args)
 
   local origUpdate = love.update
   local done = false
-  love.update = function()
+  local realtime = scenarioName == "audiorec" -- one update per frame with the real dt: sound runs at wall-clock speed
+  love.update = function(dt)
     if done then return end
-    for _ = 1, UPDATES_PER_FRAME do
+    for _ = 1, realtime and 1 or UPDATES_PER_FRAME do
       local ok, err = coroutine.resume(co)
       if not ok then
         done = true
@@ -336,7 +344,7 @@ function SmokeArcade.install(app, args)
         love.event.quit(0)
         return
       end
-      origUpdate(STEP)
+      origUpdate(realtime and math.min(dt or STEP, 0.05) or STEP)
       updates = updates + 1
     end
   end

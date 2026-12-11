@@ -15,7 +15,7 @@ Settings.__index = Settings
 Settings.VERSION = 1
 Settings.VOLUME_KEYS = { "volume_master", "volume_engines", "volume_effects", "volume_crowd", "volume_music" }
 Settings.DEFAULTS = {
-  volume_master = 8, volume_engines = 8, volume_effects = 8, volume_crowd = 7, volume_music = 7,
+  volume_master = 10, volume_engines = 9, volume_effects = 9, volume_crowd = 7, volume_music = 7,
   muted = false, music_in_race = false, look = "day",
   -- setup = nil until the first one is saved
 }

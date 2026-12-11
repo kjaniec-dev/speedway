@@ -84,8 +84,10 @@ function Audio.new(opts)
 
   self.state = { riders = {}, order = {}, humans = {} } -- handed to crowd / music
   local seed = opts.seed or 1
-  self.crowd = tryNew("src.audio.crowd", { rng = Prng.new(seed * 977 + 3), config = config, bank = self.bank })
-  self.music = tryNew("src.audio.music", { rng = Prng.new(seed * 977 + 7), config = config, bank = self.bank })
+  self.crowd = tryNew("src.audio.crowd", { rng = Prng.new(seed * 977 + 3), seed = seed * 977 + 3, config = config,
+    bank = self.bank, manifest = opts.manifest })
+  self.music = tryNew("src.audio.music", { rng = Prng.new(seed * 977 + 7), seed = seed * 977 + 7, config = config,
+    bank = self.bank, manifest = opts.manifest })
 
   self:applyMaster(true)
   return self
@@ -130,37 +132,47 @@ function Audio:play(cue, gain, pitch, pan, boost)
   return ok
 end
 
--- Execute commands from the crowd / music modules.
+-- Execute commands from the crowd / music modules. Accepted shapes (crowd.lua and music.lua headers):
+--   { cue|track = id, gain, pitch, pan, loop, stop, fade|fadeOut, layer, duck }  and  { duck = db, hold, release }
+-- A one-shot id may carry a variant suffix ("crowd_cheer_2"): the pool rotates variants itself, so the base cue plays.
+local function baseCue(self, id)
+  if self.bank.cues[id] then return id end
+  local base = type(id) == "string" and id:match("^(.-)_%d+$")
+  if base and self.bank.cues[base] then return base end
+  return nil
+end
+
 function Audio:runCommands(cmds)
   if type(cmds) ~= "table" then return end
   for i = 1, #cmds do
     local c = cmds[i]
     if type(c) == "table" then
       if c.duck then
-        local d = type(c.duck) == "table" and c.duck or {}
+        local d = type(c.duck) == "table" and c.duck or { db = c.duck, hold = c.hold }
         self.mix:duck(d.db or -6, d.hold or 1.5)
       end
-      local cue = c.cue and self.bank.cues[c.cue]
-      if cue then
-        if cue.cue.loop then
-          local key = c.layer or c.cue
-          local ch = self.hookCh[key]
-          if not ch then ch = self.voices:channel(); self.hookCh[key] = ch end
-          local g = c.gain or 1
-          if c.stop or g <= 0.003 then
-            if ch:isOpen() then ch:close(c.fade or 0.15) end
-          elseif not ch:isOpen() then
-            local rec = cue.files[1]
-            ch:open(rec.id, g, c.pitch or 1, c.pan or 0, c.seek, cue.cue.prio)
-          else
-            ch:set(g, c.pitch or 1, c.pan or 0)
-          end
+      local id = c.cue or c.track
+      local name = id and baseCue(self, id)
+      local cue = name and self.bank.cues[name]
+      local looped = cue and (c.loop == true or (c.loop == nil and cue.cue.loop))
+      if cue and looped then
+        local key = c.layer or id
+        local ch = self.hookCh[key]
+        if not ch then ch = self.voices:channel(); self.hookCh[key] = ch end
+        local g = c.gain or 1
+        if c.stop or g <= 0.003 then
+          if ch:isOpen() then ch:close(c.fade or c.fadeOut or 0.15) end
+        elseif not ch:isOpen() then
+          local rec = cue.files[1]
+          ch:open(rec.id, g, c.pitch or 1, c.pan or 0, c.seek, cue.cue.prio)
         else
-          self:play(c.cue, c.gain or 1, c.pitch or 1, c.pan or 0, 0)
+          ch:set(g, c.pitch or 1, c.pan or 0)
         end
-      elseif c.stop and type(c.stop) == "string" then
-        local ch = self.hookCh[c.stop]
-        if ch and ch:isOpen() then ch:close(c.fade or 0.15) end
+      elseif cue and not c.stop then
+        self:play(name, c.gain or 1, c.pitch or 1, c.pan or 0, 0)
+      elseif c.stop and id then
+        local ch = self.hookCh[c.layer or id] or self.hookCh[type(c.stop) == "string" and c.stop or id]
+        if ch and ch:isOpen() then ch:close(c.fade or c.fadeOut or 0.15) end
       end
     end
   end
@@ -175,6 +187,7 @@ local function hooks(self, dt, ctx, snap)
   st.riders, st.order, st.nRiders, st.lastLap = snap.riders, snap.order, snap.nRiders, snap.lastLap
   st.volumes = self.mix.vol
   st.music_in_race = self.mix.vol.music_in_race
+  st.page, st.jingles = ctx.page, ctx.jingles
   if self.crowd and self.crowd.update then
     local ok, cmds = pcall(self.crowd.update, self.crowd, dt, st)
     if ok then self:runCommands(cmds) else self.frameErrors = self.frameErrors + 1; self.lastError = tostring(cmds) end
@@ -304,6 +317,7 @@ function Audio:cue(name, params)
       self.nUnknownCues = self.nUnknownCues + 1
     end
     -- the crowd / music modules may react to machine cues (result, podium, record, ...)
+    if self.music and self.music.jingle and name ~= "session_end" then self.music:jingle(name) end
     if self.music and self.music.cue then self:runCommands(self.music:cue(name, params)) end
     if self.crowd and self.crowd.cue then self:runCommands(self.crowd:cue(name, params)) end
   end)

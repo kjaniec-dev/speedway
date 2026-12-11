@@ -14,6 +14,10 @@ files["src/ai/"] = { not_globals = { "love" } }
 files["src/input/actions.lua"] = { not_globals = { "love" } }
 files["src/render/layout.lua"] = { not_globals = { "love" } }
 files["src/render/fallen.lua"] = { not_globals = { "love" } }
+-- stadium modules that are unit-tested without LÖVE
+files["src/render/stadium/plan.lua"] = { not_globals = { "love" } }
+files["src/render/stadium/spec.lua"] = { not_globals = { "love" } }
+files["src/render/stadium/rng.lua"] = { not_globals = { "love" } }
 files["tests/"] = { read_globals = { "love", "jit" } }
 files["tests/run.lua"] = { ignore = { "581" } } -- not (a < b) is deliberate (NaN-safe)
 files["main.lua"] = { globals = { "love" } }

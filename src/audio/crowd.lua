@@ -13,8 +13,9 @@
 --   flag       heat.flag: "red" | "green" | "none" | "yellow" | "chequered"
 --   lastLap    true while the leader is on the last lap (same predicate as the HUD banner)
 --   paused     true while the race is paused: everything fades out, no reactions
---   events     list of this frame's happenings, each a string, a table { kind = <string>, serious = bool, first = bool }
---              or a raw world event ({ type = "fall", serious = bool, ... } / { type = "recover" }, other types are ignored):
+--   events     list of this frame's happenings, each a string, a table { kind = <string>, serious = bool,
+--              first = bool } or a raw world event ({ type = "fall", serious = bool, ... } / { type = "recover" };
+--              other types are ignored):
 --                "crash" / "fall"   a rider went down                 -> gasp (serious: louder)
 --                "lead_change"      the race leader changed           -> cheer
 --                "finish"           a rider crossed the line          -> roar (first = true: the winner, louder)

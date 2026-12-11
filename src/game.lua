@@ -146,6 +146,16 @@ function Game:simStep()
   return events
 end
 
+-- Dev frame-sequence capture: exactly `ticks` simulation steps per drawn frame, no real time.
+function Game:advanceFixed(ticks)
+  self.fixedStep = true
+  local s = self.session
+  for _ = 1, ticks do
+    if s.state ~= "heat" then break end
+    self:simStep()
+  end
+end
+
 function Game:fastForward(ticks, stop)
   local s = self.session
   local n = 0
@@ -318,7 +328,7 @@ end
 function Game:draw()
   local s = self.session
   local L = self.layout
-  local alpha = (self.paused or s.state ~= "heat") and 1 or (self.acc / World.DT)
+  local alpha = (self.paused or self.fixedStep or s.state ~= "heat") and 1 or (self.acc / World.DT)
   Screen.begin()
   love.graphics.setColor(1, 1, 1)
   self:drawRace(alpha)

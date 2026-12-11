@@ -19,6 +19,8 @@
 --   --shot=N              (dev) save a screenshot after N frames and quit
 --   --ffwd=TICKS --stop=heat|result|standings|final   (dev) simulate ahead before showing
 --   --clean                                         (dev) start with the telemetry panel hidden
+--   --seq=N [--seqstep=TICKS] [--seqdir=NAME]       (dev) capture N consecutive frames, advancing the
+--                         simulation TICKS (default 4) per frame; PNGs go to <save dir>/NAME (default seq)
 --   --smoke=single|heats [--behaviour=clean|creep|gas|carry|idle] [--rounds=N]
 --                         (dev) scripted human drives the real app loop; see tools/smoke.lua
 local build = require("config.build")
@@ -30,6 +32,7 @@ local Game
 local game
 local args = {}
 local frames = 0
+local seq -- dev frame-sequence capture state ({ count, step, dir, n })
 
 local function parseArgs(list)
   local out = {}
@@ -107,6 +110,10 @@ function love.load(arglist)
     })
   end
   if dev and args.clean then require("src.dev.overlay").showTelemetry = false end
+  if dev and tonumber(args.seq) then
+    seq = { count = tonumber(args.seq), step = tonumber(args.seqstep) or 4, dir = args.seqdir or "seq", n = 0 }
+    love.filesystem.createDirectory(seq.dir)
+  end
   if build.allow_dev and args.smoke and game then require("tools.smoke").install(game, args) end
   if args.fullscreen then
     love.window.setFullscreen(true, "desktop")
@@ -116,6 +123,10 @@ end
 
 function love.update(dt)
   if not game then return end
+  if seq then
+    if seq.n > 0 then game:advanceFixed(seq.step) end
+    return
+  end
   game:update(dt)
 end
 
@@ -123,6 +134,15 @@ function love.draw()
   if not game then return end
   game:draw()
   frames = frames + 1
+  if seq then
+    love.graphics.captureScreenshot(("%s/f%04d.png"):format(seq.dir, seq.n))
+    seq.n = seq.n + 1
+    if seq.n >= seq.count then
+      print("sequence: " .. love.filesystem.getSaveDirectory() .. "/" .. seq.dir)
+      love.event.quit(0)
+    end
+    return
+  end
   local shot = game.dev and tonumber(args.shot)
   if shot and frames == shot then
     love.graphics.captureScreenshot(function(img)

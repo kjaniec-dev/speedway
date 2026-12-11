@@ -17,6 +17,8 @@ if [ -z "$WAVLIB" ] && [ ! -f tools/audio/lib/wav.lua ]; then # not merged into 
 fi
 [ -d "$LOVEJS" ] || { echo "no love.js checkout at $LOVEJS (run 'make web' first or set LOVEJS)" >&2; exit 1; }
 luajit tools/spikes/gen_audiopage_wavs.lua
+# Ogg Vorbis variant of the music through the system libvorbis (ctypes); optional
+python3 tools/spikes/ogg_encode.py tools/spikes/audiopage/music.wav tools/spikes/audiopage/music.ogg 0.3 || rm -f tools/spikes/audiopage/music.ogg
 mkdir -p "$OUT"
 python3 - "$OUT/audiopage.love" <<'PY'
 import sys, zipfile, os

@@ -1,0 +1,101 @@
+# audio-spike web gesture=none autoplayFlag=true chrome=/opt/sbx-dev/browsers/chromium-1255/chrome-linux-arm64/chrome
+contexts: #0 AudioContext sr=44100 baseLatency=0.01
+  ctx#0 created +1987ms states: running@+1987ms -> running@+2243ms
+resume() calls: 0
+harness gesture (none) at +10647ms
+navigator.userActivation.hasBeenActive first true at never; ctx states in the page poll (250 ms):   running
+API/UPDATE/LOAD errors: 0
+console errors: 2
+  Failed to load resource: the server responded with a status of 404 (Not Found)
+  Failed to load resource: the server responded with a status of 404 (Not Found)
+
+phase table (window = phase start+0.35 s .. end-0.1 s; blocks from the tap; step = max |x[n]-x[n-1]| on L; zr = longest zero run in samples):
+phase           dur  blocks(exp) maxGap  peakL  peakR  rmsL(dB) rmsR(dB)  step   zr  clk(ival s) | hb fps(min/avg) maxdt
+load_play        8.0  149(162)   160ms  0.256  0.260   -29.6   -29.8  0.041   236    0(-) | 56/59 139ms
+gesture_mark     5.0   96( 98)    81ms  0.203  0.225   -30.1   -29.3  0.029   237    0(-) | 58/59 81ms
+four_loops       6.0  115(120)   181ms  0.496  0.551   -21.7   -20.3  0.121    53  120(0.013) | 58/59 41ms
+seekE_probe      8.0  157(163)   118ms  0.955  0.819   -15.3   -16.8  0.294    68  303(0.021) | 57/59 138ms
+seekE_stats      1.0   11( 12)    61ms  0.503  0.411   -17.3   -19.5  0.099     1   20(0.021) | 59/59 29ms
+ramp24           9.0  184(185)   109ms  2.375  2.401    -6.9    -7.0  2.007     1  619(0.010) | 59/60 85ms
+ramp32           5.0   41( 98)   178ms  2.600  2.618    -2.6    -2.4  0.399     1  189(0.010) | 14/40 1108ms
+
+same-phase crossfade (sine, rmsL per 2048-block during the 1 s fade; ideal constant 0.212 = -13.5 dB):
+
+spike log (non-heartbeat):
+  T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false
+  T=0.00 PERSIST write ok=true bytes=2076 ms=2.135 err=nil
+  T=0.00 PERSIST write100x1KB ms_total=7.655
+  T=0.00 PERSIST immediate_readback ok=true
+  T=0.00 args:  danger=nil
+  T=0.00 LOAD static x6 ms=7.4
+  T=0.00 LOAD music static (30 s) ms=8.6
+  T=0.00 love 11.5.0.Mysterious Mysteries
+  T=0.00 first source isPlaying right after play (called in love.load)=true
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 VISIBLE false
+  T=0.00 FOCUS false
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=1.00 TELL before_gesture src1 tell=0.0920 isPlaying=true
+  T=2.00 TELL before_gesture src1 tell=0.7112 isPlaying=true
+  T=3.00 TELL before_gesture src1 tell=0.7446 isPlaying=true
+  T=4.00 TELL before_gesture src1 tell=0.0770 isPlaying=true
+  T=5.01 TELL before_gesture src1 tell=0.3272 isPlaying=true
+  T=6.00 TELL before_gesture src1 tell=0.2660 isPlaying=true
+  T=7.00 TELL before_gesture src1 tell=0.0408 isPlaying=true
+  T=8.00 GESTURE_MARK harness gesture now
+  T=8.00 TELL around_gesture src1 tell=0.3356 isPlaying=true
+  T=9.00 TELL around_gesture src1 tell=0.5918 isPlaying=true
+  T=10.00 TELL around_gesture src1 tell=0.4537 isPlaying=true
+  T=11.00 TELL around_gesture src1 tell=0.5437 isPlaying=true
+  T=12.02 TELL around_gesture src1 tell=0.6930 isPlaying=true
+  T=13.00 playing=4 of 4
+  T=13.00 TELL four_loops src1 tell=0.2244 isPlaying=true
+  T=14.00 playing=4 of 4
+  T=14.00 TELL four_loops src1 tell=0.3112 isPlaying=true
+  T=15.02 playing=4 of 4
+  T=15.02 TELL four_loops src1 tell=0.4151 isPlaying=true
+  T=16.02 playing=4 of 4
+  T=16.02 TELL four_loops src1 tell=0.7286 isPlaying=true
+  T=17.03 playing=4 of 4
+  T=17.03 TELL four_loops src1 tell=0.3140 isPlaying=true
+  T=18.00 playing=4 of 4
+  T=18.00 TELL four_loops src1 tell=0.6094 isPlaying=true
+  T=19.02 seekE duration=0.8000 active=5
+  T=19.53 SEEK seekE before/clone-of-playing asked=0.5108 immediately a=0.5108 b=0.5108
+  T=19.63 SEEK seekE before/clone-of-playing +100ms a=0.6095 b=0.6094 phase_diff_ms=0.0
+  T=20.33 SEEK seekE before/clone-of-base asked=0.4800 immediately a=0.4800 b=0.4800
+  T=20.43 SEEK seekE before/clone-of-base +100ms a=0.5815 b=0.5815 phase_diff_ms=0.0
+  T=21.13 SEEK seekE after/clone-of-playing asked=0.4491 immediately a=0.4491 b=0.4491
+  T=21.24 SEEK seekE after/clone-of-playing +100ms a=0.5594 b=0.5594 phase_diff_ms=0.0
+  T=21.95 SEEK seekE after/clone-of-base asked=0.4618 immediately a=0.4618 b=0.4618
+  T=22.05 SEEK seekE after/clone-of-base +100ms a=0.5605 b=0.5605 phase_diff_ms=0.0
+  T=22.75 SEEK seekE before/clone-of-playing asked=0.3497 immediately a=0.3497 b=0.3497
+  T=22.86 SEEK seekE before/clone-of-playing +100ms a=0.4600 b=0.4600 phase_diff_ms=0.0
+  T=23.55 SEEK seekE before/clone-of-base asked=0.3508 immediately a=0.3508 b=0.3507
+  T=23.65 SEEK seekE before/clone-of-base +100ms a=0.4495 b=0.4494 phase_diff_ms=0.1
+  T=24.37 SEEK seekE after/clone-of-playing asked=0.3693 immediately a=0.3693 b=0.3693
+  T=24.48 SEEK seekE after/clone-of-playing +100ms a=0.4796 b=0.4795 phase_diff_ms=0.0
+  T=25.18 SEEK seekE after/clone-of-base asked=0.3501 immediately a=0.3501 b=0.3501
+  T=25.30 SEEK seekE after/clone-of-base +100ms a=0.4313 b=0.4313 phase_diff_ms=0.0
+  T=27.04 TELL granularity: 461 frames, 453 value changes, min step 0.0087 s, max step 0.0610 s
+  T=28.05 n_sources=5 isPlaying=5 active=5
+  T=29.05 n_sources=7 isPlaying=7 active=7
+  T=30.07 n_sources=9 isPlaying=9 active=9
+  T=31.07 n_sources=12 isPlaying=12 active=12
+  T=32.07 n_sources=14 isPlaying=14 active=14
+  T=33.07 n_sources=17 isPlaying=17 active=17
+  T=34.07 n_sources=19 isPlaying=19 active=19
+  T=35.05 n_sources=22 isPlaying=22 active=22
+  T=36.07 n_sources=24 isPlaying=24 active=24
+  T=37.07 n_sources=25 isPlaying=25 active=25
+  T=38.08 n_sources=27 isPlaying=27 active=27
+  T=39.07 n_sources=29 isPlaying=29 active=29
+  T=40.54 n_sources=31 isPlaying=31 active=31
+  T=41.08 n_sources=32 isPlaying=32 active=32
+  T=42.17 n_sources=32 isPlaying=32 active=32
+  T=43.08 n_sources=32 isPlaying=32 active=32
+
+heartbeats=21 fps min/avg/max = 14/56.4/61, worst maxdt 1108 ms, frames>25ms total 89, frames>50ms total 18

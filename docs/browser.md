@@ -77,3 +77,30 @@ real browser performance on a GPU and it is not browser acceptance**; audio and 
 
 Desktop frame cost, same session, Xvfb software GL, 300 frames, two 120 Hz ticks per frame (`--perf=300`):
 pre-merge commit 12.3 to 14.6 ms per frame, merged HEAD 12.5 to 13.7 ms.
+
+## G3 (S0 spikes, 2026-12-11): audio, persistence, focus
+
+Full numbers, evidence files and fallbacks: `docs/g3/SPIKES.md`. Method: headless Chromium + SwiftShader, an `AudioContext` tap
+(`tools/web/audio-spike.js`) on the spike game `tools/spikes/audiopage`. **Feasibility evidence only, not real-hardware acceptance**
+(no ears, no real audio device, no physical gamepad, Chromium only).
+
+Rules found (both builds, compat and threaded, unless stated):
+
+- **Autoplay.** The context is created `suspended`; a real key press or mouse click resumes it (4 to 25 ms). Non-gesture input (our stand-in
+  for a gamepad press) never does. Chromium `--autoplay-policy=no-user-gesture-required` makes it `running` from the start (kiosk operator
+  note). While suspended `isPlaying()` is true and `tell()` stays 0; loops start by themselves on resume. Suspend/resume in mid-play recovers within
+  0.5 s without Lua action.
+- **Audio features** that work: 32 looping static sources at once with per-frame `setPitch`/`setVolume`/`setPosition`, `clone`, `seek`/`tell`,
+  per-source `pause`/`play`/`stop`, `isPlaying` for one-shot completion, Ogg Vorbis decode. Hard cap 64 sources (also on desktop).
+  The compat build did not show the "dodgy audio without threads" of the love.js README here (57 to 60 fps with 24 to 32 sources).
+- **Never call** `love.audio.stop()`, `love.audio.stop(a, b)`, `love.audio.play(a, b)` / `play({a, b})`: they throw inside the web
+  OpenAL layer and abort the main loop permanently. `love.audio.pause()` is a silent no-op. Use per-source calls only.
+- **Same-phase crossfade:** `play()` then `seek()`. `seek()` before `play()` also worked until the 64-source cap had been exceeded once,
+  then it was silently ignored.
+- **Panning:** web panning follows azimuth only; put the source in front (`setPosition(x, 0, -1)`), `z = 0` gives hard pans.
+- **Persistence:** IndexedDB round trip works across reload and restart, but love.js flushes only in `beforeunload` (a crash loses the session's
+  writes) and the game does not start at all if IndexedDB is unavailable. `tools/spikes/patch_lovejs_persist.py` fixes both and exports a
+  `window.speedwaySync()` flush (3 to 14 ms); proposed for `tools/web/build.sh`.
+- **Focus:** the browser build delivers `focus(true)/visible(true)/visible(false)/focus(false)/focus(true)/visible(true)` in the first frame:
+  debounce focus-loss pauses at start-up.
+- Not verified: tab hidden, Safari/Firefox, real devices, decode memory, stadium rebuild cost in the browser.

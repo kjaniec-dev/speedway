@@ -292,6 +292,18 @@ phases = {
         end
       end
     end },
+  { "ogg_music", 5, function()
+      P.ogg = base.ogg
+      if P.ogg then
+        P.ogg:setLooping(true); P.ogg:setVolume(0.6); P.ogg:play()
+        log("OGG playing=%s duration=%.2f", tostring(P.ogg:isPlaying()), P.ogg:getDuration())
+      else
+        log("OGG not loaded")
+      end
+    end,
+    function(dt, tp)
+      if P.ogg and tp > 4 and P.ogg:isPlaying() then P.ogg:stop(); log("OGG stopped") end
+    end },
   { "bulk_pause", 4, function()
       for i = 1, 3 do local p = addClone("loop" .. i); p.src:setVolume(0.3); p.src:play() end
       P.step = 0
@@ -403,6 +415,18 @@ function love.load(arg)
   t0 = TL.getTime()
   base.music = A.newSource("music.wav", "static")
   log("LOAD music static (30 s) ms=%.1f", (TL.getTime() - t0) * 1000)
+  if love.filesystem.getInfo("music.ogg") then
+    t0 = TL.getTime()
+    local ok, e = pcall(A.newSource, "music.ogg", "static")
+    log("LOAD music.ogg static (decode 30 s Vorbis) ok=%s ms=%.1f %s", tostring(ok), (TL.getTime() - t0) * 1000, ok and "" or tostring(e))
+    if ok then base.ogg = e end
+    t0 = TL.getTime()
+    local ok2, e2 = pcall(A.newSource, "music.ogg", "stream")
+    log("LOAD music.ogg stream ok=%s ms=%.1f %s", tostring(ok2), (TL.getTime() - t0) * 1000, ok2 and "" or tostring(e2))
+    if ok2 then base.oggStream = e2 end
+  else
+    log("no music.ogg in the game folder")
+  end
   A.setDistanceModel("none")
   log("love %s", table.concat({ love.getVersion() }, "."))
   local p = addClone("loop1") -- play right after load

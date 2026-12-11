@@ -66,18 +66,18 @@ function tapInit(denyStorage) {
     sp.onaudioprocess = (ev) => {
       const L = ev.inputBuffer.getChannelData(0);
       const R = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : L;
-      let pL = 0, pR = 0, sL = 0, sR = 0, step = 0, zr = st.zeroL, maxZr = 0, last = st.lastL;
+      let pL = 0, pR = 0, sL = 0, sR = 0, step = 0, zr = st.zeroL, maxZr = 0, last = st.lastL, nBig = 0;
       for (let i = 0; i < L.length; i++) {
         const l = L[i], r = R[i];
         const al = l < 0 ? -l : l, ar = r < 0 ? -r : r;
         if (al > pL) pL = al; if (ar > pR) pR = ar;
         sL += l * l; sR += r * r;
         const d = l - last; const ad = d < 0 ? -d : d; if (ad > step) step = ad; last = l;
-        if (ad > 0.06 && S.clicks.length < 400000) S.clicks.push([Date.now(), ctx.__id, +(ev.playbackTime + i / ctx.sampleRate).toFixed(5), +ad.toFixed(3)]);
+        if (ad > 0.06) { nBig++; if (S.clicks.length < 2000 && ad > 0.06 && pL < 0.4) S.clicks.push([Date.now(), ctx.__id, +(ev.playbackTime + i / ctx.sampleRate).toFixed(5), +ad.toFixed(3)]); }
         if (al < 1e-4) { zr++; if (zr > maxZr) maxZr = zr; } else zr = 0;
       }
       st.lastL = last; st.zeroL = zr;
-      S.blocks.push([Date.now(), ctx.__id, +ctx.currentTime.toFixed(4), pL, pR, sL / L.length, sR / L.length, step, maxZr, L.length]);
+      S.blocks.push([Date.now(), ctx.__id, +ctx.currentTime.toFixed(4), pL, pR, sL / L.length, sR / L.length, step, maxZr, L.length, nBig]);
     };
     gain.connect(sp);
     origConnect.call(sp, ctx.destination); // output is zeros (we never write outputBuffer): the tap stays inaudible
@@ -244,7 +244,7 @@ function summarise(data, log, phases, states, gestureAt) {
   // per-phase aggregates
   const blocks = data.blocks;
   P('\nphase table (window = phase start+0.35 s .. end-0.1 s; blocks from the tap; step = max |x[n]-x[n-1]| on L; zr = longest zero run in samples):');
-  P('phase           dur  blocks(exp) maxGap  peakL  peakR  rmsL(dB) rmsR(dB)  step   zr  clk(ival s) | hb fps(min/avg) maxdt');
+  P('phase           dur  blocks(exp) maxGap  peakL  peakR  rmsL(dB) rmsR(dB)  step   zr  big(blk/smp) | hb fps(min/avg) maxdt');
   const hb = lines.map((l) => { const m = l.text.match(/phase=(\w+) fps=(\d+) avgdt=([\d.]+)ms maxdt=([\d.]+)ms n>25ms=(\d+) n>50ms=(\d+) audio_update_ms avg=([\d.]+) max=([\d.]+) pool=(\d+) playing=(\d+) active=(\d+)/); return m && { t: l.t, ph: m[1], fps: +m[2], avgdt: +m[3], maxdt: +m[4], o25: +m[5], o50: +m[6], aavg: +m[7], amax: +m[8], pool: +m[9], playing: +m[10], active: +m[11] }; }).filter(Boolean);
   const rows = [];
   phases.forEach((p, i) => {
@@ -262,13 +262,14 @@ function summarise(data, log, phases, states, gestureAt) {
     const clusters = []; ck.forEach((c) => { const l = clusters[clusters.length - 1]; if (l && c[2] - l.t < 0.01) { l.max = Math.max(l.max, c[3]); } else clusters.push({ t: c[2], max: c[3] }); });
     const ivals = clusters.slice(1).map((c, k) => c.t - clusters[k].t);
     const h = hb.filter((x) => x.ph === p.name);
+    const bigBlocks = w.filter((b) => b[10] > 0).length, bigSamples = w.reduce((a, b) => a + b[10], 0);
     const fps = h.map((x) => x.fps);
-    const row = { name: p.name, dur, clicks: clusters.length, clickIvalMed: ivals.length ? pct(ivals, 0.5) : null,  blocks: w.length, exp, gap, pL, pR, rL, rR, step, zr,
+    const row = { name: p.name, dur, bigBlocks, bigSamples, clicks: clusters.length, clickIvalMed: ivals.length ? pct(ivals, 0.5) : null,  blocks: w.length, exp, gap, pL, pR, rL, rR, step, zr,
       fpsMin: fps.length ? Math.min(...fps) : null, fpsAvg: fps.length ? fps.reduce((a, b) => a + b, 0) / fps.length : null,
       maxdt: h.length ? Math.max(...h.map((x) => x.maxdt)) : null, amax: h.length ? Math.max(...h.map((x) => x.amax)) : null,
       aavg: h.length ? h.reduce((a, b) => a + b.aavg, 0) / h.length : null };
     rows.push(row);
-    P(`${p.name.padEnd(15)} ${dur.toFixed(1).padStart(4)} ${String(w.length).padStart(4)}(${String(exp).padStart(3)}) ${String(gap).padStart(5)}ms ${pL.toFixed(3).padStart(6)} ${pR.toFixed(3).padStart(6)} ${db(rL).padStart(7)} ${db(rR).padStart(7)} ${step.toFixed(3).padStart(6)} ${String(zr).padStart(5)} ${String(clusters.length).padStart(4)}(${ivals.length ? pct(ivals, 0.5).toFixed(3) : '-'}) | ${row.fpsMin === null ? '-' : row.fpsMin + '/' + row.fpsAvg.toFixed(0)} ${row.maxdt === null ? '' : row.maxdt.toFixed(0) + 'ms'}`);
+    P(`${p.name.padEnd(15)} ${dur.toFixed(1).padStart(4)} ${String(w.length).padStart(4)}(${String(exp).padStart(3)}) ${String(gap).padStart(5)}ms ${pL.toFixed(3).padStart(6)} ${pR.toFixed(3).padStart(6)} ${db(rL).padStart(7)} ${db(rR).padStart(7)} ${step.toFixed(3).padStart(6)} ${String(zr).padStart(5)} ${String(bigBlocks).padStart(4)}/${String(bigSamples).padStart(6)} | ${row.fpsMin === null ? '-' : row.fpsMin + '/' + row.fpsAvg.toFixed(0)} ${row.maxdt === null ? '' : row.maxdt.toFixed(0) + 'ms'}`);
   });
   // xfade rounds: rms of 100 ms windows during crossfades
   const xf = [];

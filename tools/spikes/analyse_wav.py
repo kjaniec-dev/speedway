@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Analyse a WAV file (PCM 8/16/24/32 or IEEE float, any channel count, WAVE_FORMAT_EXTENSIBLE ok): standard library only.
 
-  python3 tools/spikes/analyse_wav.py out.wav [--window 0.5] [--clip 0.999] [--silence-db -60]
+  python3 tools/spikes/analyse_wav.py out.wav [--window 0.5] [--clip 0.999] [--silence-db -60] [--lr]
 
 Prints format, duration, peak (per channel, dBFS), overall RMS, a table of RMS/peak per window, the number of clipped
 samples (|x| >= --clip), silent windows and the longest silent run. Works on WAVs written by OpenAL Soft's `wave` driver
@@ -73,9 +73,13 @@ def main(argv):
         return 2
     path = argv[0]
     opts = {"--window": 0.5, "--clip": 0.999, "--silence-db": -60.0}
+    flags = {"--lr": False}
     i = 1
     while i < len(argv):
-        if argv[i] in opts and i + 1 < len(argv):
+        if argv[i] in flags:
+            flags[argv[i]] = True
+            i += 1
+        elif argv[i] in opts and i + 1 < len(argv):
             opts[argv[i]] = float(argv[i + 1])
             i += 2
         else:
@@ -94,6 +98,7 @@ def main(argv):
     win = max(1, int(opts["--window"] * rate))
     rows = []
     acc, accn, wpeak = 0.0, 0, 0.0
+    chacc = [0.0] * ch
     total_sq = 0.0
     silent_thr = 10 ** (opts["--silence-db"] / 20.0)
     run = longest = 0
@@ -114,6 +119,7 @@ def main(argv):
             if a > wpeak:
                 wpeak = a
             mono_sq += v * v
+            chacc[c] += v * v
         acc += mono_sq / ch
         total_sq += mono_sq / ch
         accn += 1
@@ -124,19 +130,22 @@ def main(argv):
         else:
             run = 0
         if accn == win:
-            rows.append((acc / accn, wpeak))
+            rows.append((acc / accn, wpeak, [x / accn for x in chacc]))
             acc, accn, wpeak = 0.0, 0, 0.0
+            chacc = [0.0] * ch
+    chacc = [0.0] * ch
     if accn:
-        rows.append((acc / accn, wpeak))
+        rows.append((acc / accn, wpeak, [x / accn for x in chacc]))
     print("peak per channel (dBFS): " + ", ".join("%.2f" % db(p) for p in peaks) + "   (linear " + ", ".join("%.4f" % p for p in peaks) + ")")
     print("overall RMS: %.2f dBFS" % db(math.sqrt(total_sq / frames)))
     print("clipped samples (|x| >= %.3f): %d   NaN: %d" % (opts["--clip"], clips, nan))
     silent_windows = sum(1 for r in rows if math.sqrt(r[0]) <= silent_thr)
     print("windows of %.2f s: %d, silent (<= %.0f dB): %d; longest silent run %.3f s at %.3f s" % (
         opts["--window"], len(rows), opts["--silence-db"], silent_windows, longest / rate, longest_at / rate))
-    print("  t(s)    RMS(dBFS)  peak(dBFS)")
-    for k, (ms, pk) in enumerate(rows):
-        print("  %5.2f   %8.2f   %8.2f" % (k * opts["--window"], db(math.sqrt(ms)), db(pk)))
+    print("  t(s)    RMS(dBFS)  peak(dBFS)" + ("   per-channel RMS (dBFS)" if flags["--lr"] else ""))
+    for k, (ms, pk, per) in enumerate(rows):
+        extra = ("   " + "  ".join("%8.2f" % db(math.sqrt(x)) for x in per)) if flags["--lr"] else ""
+        print("  %5.2f   %8.2f   %8.2f%s" % (k * opts["--window"], db(math.sqrt(ms)), db(pk), extra))
     return 0
 
 

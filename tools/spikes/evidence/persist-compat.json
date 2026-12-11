@@ -1,0 +1,157 @@
+[
+ {
+  "label": "reload same context",
+  "run1": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=0.820 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=3.555",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 LOAD static x6 ms=6.6",
+   "[spike] T=0.00 LOAD music static (30 s) ms=27.7",
+   "[spike] T=2.01 hb phase=load_play fps=58 avgdt=17.2ms maxdt=54.0ms n>25ms=3 n>50ms=1 audio_update_ms avg=0.087 max=1.010 pool=1 playing=1 active=1",
+   "[spike] T=4.01 hb phase=load_play fps=59 avgdt=17.1ms maxdt=44.9ms n>25ms=2 n>50ms=0 audio_update_ms avg=0.084 max=0.545 pool=1 playing=1 active=1",
+   "[spike] T=6.02 hb phase=load_play fps=60 avgdt=16.7ms maxdt=21.7ms n>25ms=0 n>50ms=0 audio_update_ms avg=0.104 max=0.515 pool=1 playing=1 active=1"
+  ],
+  "run1_firstHeartbeatMs": 4548,
+  "run1_errors": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "fsExport": {
+   "FS": "undefined",
+   "keys": [
+    "FS_createFolder",
+    "FS_createPath",
+    "FS_createDataFile",
+    "FS_createPreloadedFile",
+    "FS_createLazyFile",
+    "FS_createLink",
+    "FS_createDevice",
+    "FS_unlink"
+   ]
+  },
+  "idbDatabases": [
+   "/home/web_user/love",
+   "EM_PRELOAD_CACHE"
+  ],
+  "syncfsMs": "Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'syncfs')\n    at eval (eval at evaluate (:377:30), <anonymous>:1:69)\n    at new Promise (<anonymous>)\n    at eval (eval at evaluate (:377:30), <anonymous>:1:7)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+  "afterReload": [
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=true",
+   "[spike] T=0.00 PERSIST read ok=true bytes=2076 err=2076 head=speedway-persist-1797030287|xx",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=0.515 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=7.615",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true"
+  ]
+ },
+ {
+  "label": "restart after close with beforeunload",
+  "run1": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=2.030 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=7.220",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 LOAD static x6 ms=4.8",
+   "[spike] T=0.00 LOAD music static (30 s) ms=8.9",
+   "[spike] T=2.00 hb phase=load_play fps=60 avgdt=17.7ms maxdt=110.2ms n>25ms=3 n>50ms=1 audio_update_ms avg=0.097 max=2.010 pool=1 playing=1 active=1",
+   "[spike] T=4.01 hb phase=load_play fps=58 avgdt=17.0ms maxdt=51.9ms n>25ms=3 n>50ms=1 audio_update_ms avg=0.087 max=0.875 pool=1 playing=1 active=1",
+   "[spike] T=6.00 hb phase=load_play fps=60 avgdt=17.1ms maxdt=74.4ms n>25ms=4 n>50ms=1 audio_update_ms avg=0.107 max=0.635 pool=1 playing=1 active=1"
+  ],
+  "run1_firstHeartbeatMs": 6299,
+  "run1_errors": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "fsExport": {
+   "FS": "undefined",
+   "keys": [
+    "FS_createFolder",
+    "FS_createPath",
+    "FS_createDataFile",
+    "FS_createPreloadedFile",
+    "FS_createLazyFile",
+    "FS_createLink",
+    "FS_createDevice",
+    "FS_unlink"
+   ]
+  },
+  "idbDatabases": [
+   "/home/web_user/love",
+   "EM_PRELOAD_CACHE"
+  ],
+  "syncfsMs": "Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'syncfs')\n    at eval (eval at evaluate (:377:30), <anonymous>:1:69)\n    at new Promise (<anonymous>)\n    at eval (eval at evaluate (:377:30), <anonymous>:1:7)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+  "run2": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=true",
+   "[spike] T=0.00 PERSIST read ok=true bytes=2076 err=2076 head=speedway-persist-1797030311|xx",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=0.580 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=2.255",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true"
+  ],
+  "run2_heartbeats": 3
+ },
+ {
+  "label": "restart after close WITHOUT beforeunload",
+  "run1": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=1.560 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=5.300",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 LOAD static x6 ms=5.6",
+   "[spike] T=0.00 LOAD music static (30 s) ms=7.5",
+   "[spike] T=2.03 hb phase=load_play fps=60 avgdt=18.1ms maxdt=134.1ms n>25ms=4 n>50ms=2 audio_update_ms avg=0.423 max=38.070 pool=1 playing=1 active=1",
+   "[spike] T=4.02 hb phase=load_play fps=60 avgdt=16.6ms maxdt=27.8ms n>25ms=3 n>50ms=0 audio_update_ms avg=0.083 max=0.740 pool=1 playing=1 active=1",
+   "[spike] T=6.02 hb phase=load_play fps=56 avgdt=17.7ms maxdt=82.2ms n>25ms=5 n>50ms=3 audio_update_ms avg=0.114 max=1.520 pool=1 playing=1 active=1"
+  ],
+  "run1_firstHeartbeatMs": 5611,
+  "run1_errors": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "fsExport": {
+   "FS": "undefined",
+   "keys": [
+    "FS_createFolder",
+    "FS_createPath",
+    "FS_createDataFile",
+    "FS_createPreloadedFile",
+    "FS_createLazyFile",
+    "FS_createLink",
+    "FS_createDevice",
+    "FS_unlink"
+   ]
+  },
+  "idbDatabases": [
+   "/home/web_user/love",
+   "EM_PRELOAD_CACHE"
+  ],
+  "syncfsMs": "Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'syncfs')\n    at eval (eval at evaluate (:377:30), <anonymous>:1:69)\n    at new Promise (<anonymous>)\n    at eval (eval at evaluate (:377:30), <anonymous>:1:7)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+  "run2": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=1.015 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=3.635",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true"
+  ],
+  "run2_heartbeats": 3
+ },
+ {
+  "label": "storage denied (indexedDB.open throws)",
+  "run1": [],
+  "run1_firstHeartbeatMs": null,
+  "run1_errors": [
+   "SecurityError: denied by spike",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "fsExport": {
+   "FS": "undefined",
+   "keys": [
+    "FS_createFolder",
+    "FS_createPath",
+    "FS_createDataFile",
+    "FS_createPreloadedFile",
+    "FS_createLazyFile",
+    "FS_createLink",
+    "FS_createDevice",
+    "FS_unlink"
+   ]
+  },
+  "idbDatabases": "n/a",
+  "syncfsMs": "Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'syncfs')\n    at eval (eval at evaluate (:377:30), <anonymous>:1:69)\n    at new Promise (<anonymous>)\n    at eval (eval at evaluate (:377:30), <anonymous>:1:7)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)"
+ }
+]

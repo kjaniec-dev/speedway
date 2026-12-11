@@ -1,0 +1,56 @@
+# audio-spike web gesture=key autoplayFlag=false chrome=/opt/sbx-dev/browsers/chromium-1255/chrome-linux-arm64/chrome
+contexts: #0 AudioContext sr=44100 baseLatency=0.01
+  ctx#0 created +4625ms states: suspended@+4625ms -> running@+9333ms
+resume() calls: 1
+  +9326ms ctx0 before=suspended userActivation.isActive=true hasBeenActive=true -> running resolved +7ms
+harness gesture (key) at +9321ms
+navigator.userActivation.hasBeenActive first true at +9501ms; ctx states in the page poll (250 ms):   suspended  running
+API/UPDATE/LOAD errors: 0
+console errors: 0
+
+phase table (window = phase start+0.35 s .. end-0.1 s; blocks from the tap; step = max |x[n]-x[n-1]| on L; zr = longest zero run in samples):
+phase           dur  blocks(exp) maxGap  peakL  peakR  rmsL(dB) rmsR(dB)  step   zr  clk(ival s) | hb fps(min/avg) maxdt
+load_play        4.0    0( 77)     0ms  0.000  0.000    -inf    -inf  0.000     0    0(-) | 59/59 63ms
+gesture_mark     3.0   53( 55)    80ms  0.254  0.140   -26.0   -30.8  0.080   221    1(-) | 36/45 485ms
+danger           6.0  116(120)   120ms  0.716  0.737   -16.1   -16.0  0.153    89  250(0.020) | 60/60 33ms
+end              5.0   27( 98)    59ms  0.667  0.667   -16.1   -16.1  0.119    89   59(0.020) | 60/60 30ms
+
+same-phase crossfade (sine, rmsL per 2048-block during the 1 s fade; ideal constant 0.212 = -13.5 dB):
+
+spike log (non-heartbeat):
+  T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false
+  T=0.00 PERSIST write ok=true bytes=2076 ms=0.705 err=nil
+  T=0.00 PERSIST write100x1KB ms_total=3.140
+  T=0.00 PERSIST immediate_readback ok=true
+  T=0.00 args: --danger=pauseall danger=pauseall
+  T=0.00 LOAD static x6 ms=4.0
+  T=0.00 LOAD music static (30 s) ms=8.7
+  T=0.00 love 11.5.0.Mysterious Mysteries
+  T=0.00 first source isPlaying right after play (called in love.load)=true
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 VISIBLE false
+  T=0.00 FOCUS false
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=1.02 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=2.02 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=3.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=4.02 GESTURE_MARK harness gesture now
+  T=4.02 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=4.42 KEYPRESSED a
+  T=5.03 TELL around_gesture src1 tell=0.4971 isPlaying=true
+  T=6.03 TELL around_gesture src1 tell=0.1327 isPlaying=true
+  T=7.03 DANGER pauseall: two sources playing, calling it now
+  T=7.03 DANGER pauseall returned: a isPlaying=true c isPlaying=true
+  T=7.03 DANGER alive: a isPlaying=true tell=0.000 c isPlaying=true tell=0.000 active=3
+  T=8.05 DANGER alive: a isPlaying=true tell=0.210 c isPlaying=true tell=0.210 active=3
+  T=9.05 DANGER alive: a isPlaying=true tell=0.342 c isPlaying=true tell=0.342 active=3
+  T=10.05 DANGER alive: a isPlaying=true tell=0.511 c isPlaying=true tell=0.511 active=3
+  T=11.05 DANGER alive: a isPlaying=true tell=0.672 c isPlaying=true tell=0.672 active=3
+  T=12.03 DANGER alive: a isPlaying=true tell=0.062 c isPlaying=true tell=0.062 active=3
+  T=13.05 SUMMARY frames=744 active=2
+  T=13.05 DONE
+
+heartbeats=7 fps min/avg/max = 36/55.4/60, worst maxdt 485 ms, frames>25ms total 13, frames>50ms total 4

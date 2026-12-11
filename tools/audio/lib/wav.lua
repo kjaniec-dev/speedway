@@ -38,13 +38,13 @@ local function r32(s, i) local a, b, c, d = s:byte(i, i + 3); return a + b * 256
 -- Decode a WAV image (16-bit PCM, mono or stereo: stereo is averaged). Returns samples, rate, channels.
 function Wav.decode(s)
   assert(s:sub(1, 4) == "RIFF" and s:sub(9, 12) == "WAVE", "not a RIFF/WAVE file")
-  local pos, rate, ch, bits = 13, nil, nil, nil
+  local pos, rate, ch = 13, nil, nil
   while pos + 8 <= #s + 1 do
     local id, size = s:sub(pos, pos + 3), r32(s, pos + 4)
     if id == "fmt " then
       assert(r16(s, pos + 8) == 1, "only PCM is supported")
-      ch, rate, bits = r16(s, pos + 10), r32(s, pos + 12), r16(s, pos + 22)
-      assert(bits == 16, "only 16-bit is supported")
+      ch, rate = r16(s, pos + 10), r32(s, pos + 12)
+      assert(r16(s, pos + 22) == 16, "only 16-bit is supported")
     elseif id == "data" then
       assert(rate, "data before fmt")
       local out, n = {}, 0

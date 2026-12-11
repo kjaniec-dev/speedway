@@ -110,7 +110,9 @@ function Catalog.allFiles()
   local E = Catalog.ENGINE
   for _, ch in ipairs(E.characters) do
     for _, a in ipairs(E.anchors) do
-      for _, l in ipairs(E.layers) do out[#out + 1] = { id = Catalog.engineId(ch, a, l), group = "engine", cue = "engine_loop" } end
+      for _, l in ipairs(E.layers) do
+        out[#out + 1] = { id = Catalog.engineId(ch, a, l), group = "engine", cue = "engine_loop" }
+      end
     end
   end
   return out

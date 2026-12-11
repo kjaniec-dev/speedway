@@ -1,6 +1,10 @@
 -- Speedway — LÖVE entry point. Keeps platform glue only; gameplay lives in src/.
 --
--- Command line (after the game folder):
+-- Plain `love .` and every production build run the arcade loop (src/arcade/app.lua). Command line (after the game
+-- folder); on a production build (config/build.lua: allow_dev = false) only --res, --scale, --look and --fullscreen
+-- are honoured (src/app/launch.lua). On a development build any of --humans --heats --profile --difficulty --tiebreak
+-- --seed --smoke --ffwd --shot ... starts a race directly (the G1/G2 behaviour); add --arcade to keep the arcade loop:
+--   --arcade              (dev) run the arcade loop even with the options below; --arcade_scale=K scales its timers
 --   --heats=N|quick|mini|gp|championship   competition length (1-15 heats, default mini = 4)
 --   --humans=N | --humans=1,3              human players: first N slots, or an explicit list
 --                                          (default 1; 0 = AI demo). AI fills the other slots.
@@ -29,6 +33,7 @@
 --   --smoke=single|heats [--behaviour=clean|creep|gas|carry|idle] [--rounds=N]
 --                         (dev) scripted human drives the real app loop; see tools/smoke.lua
 local build = require("config.build")
+local Launch = require("src.app.launch")
 local PixelFont = require("src.render.pixelfont")
 local Screen = require("src.platform.screen")
 local Devices = require("src.input.devices")
@@ -38,18 +43,6 @@ local game
 local args = {}
 local frames = 0
 local seq -- dev frame-sequence capture state ({ count, step, dir, n })
-
-local function parseArgs(list)
-  local out = {}
-  for _, a in ipairs(list or {}) do
-    local k, v = a:match("^%-%-([%w_]+)=(.*)$")
-    if k then out[k] = v else
-      k = a:match("^%-%-([%w_]+)$")
-      if k then out[k] = true end
-    end
-  end
-  return out
-end
 
 local function parseHumans(v)
   if v == nil then return { 1 } end
@@ -85,7 +78,7 @@ local function parseHeats(v)
 end
 
 function love.load(arglist)
-  args = parseArgs(arglist)
+  args = Launch.sanitize(Launch.parse(arglist), build.allow_dev)
   if args.test then
     local T = require("tests.run")
     local ok = T.run(args.filter)
@@ -102,7 +95,7 @@ function love.load(arglist)
       dev = dev, res = args.res, profile = args.profile, slideMode = args.slide,
       autopilot = args.autopilot == true, track = args.track,
     })
-  else
+  elseif Launch.isDirect(args, build.allow_dev) then
     Game = require("src.game")
     Devices.init()
     game = Game.new({
@@ -114,6 +107,9 @@ function love.load(arglist)
       fallAt = dev and args.fallat or nil,
       demo = args.humans == "0",
     })
+  else
+    Devices.init()
+    game = require("src.arcade.app").new(args)
   end
   if args.scale == "fit" or args.scale == "integer" then
     Screen.mode = args.scale
@@ -131,7 +127,11 @@ function love.load(arglist)
     seq = { count = tonumber(args.seq), step = tonumber(args.seqstep) or 4, dir = args.seqdir or "seq", n = 0 }
     love.filesystem.createDirectory(seq.dir)
   end
-  if build.allow_dev and args.smoke and game then require("tools.smoke").install(game, args) end
+  if build.allow_dev and args.smoke and game and game.session and not game.machine then
+    require("tools.smoke").install(game, args)
+  elseif build.allow_dev and args.smoke and game and game.machine then
+    require("tools.smoke_arcade").install(game, args)
+  end
   if dev and tonumber(args.perf) and game then require("tools.perf").install(game, args) end
   if args.fullscreen then
     love.window.setFullscreen(true, "desktop")

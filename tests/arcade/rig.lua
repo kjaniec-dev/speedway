@@ -150,6 +150,7 @@ function Rig:advance()
     elseif s.state == "standings" then
       s.heatNo = s.heatNo + 1
       s.state, s.phase, s.t = "heat", "grid", 0
+      self.router:requireRelease() -- Game:startedHeat
     end
   else
     local Session = require("src.app.session")

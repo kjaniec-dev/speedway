@@ -254,6 +254,18 @@ return function(T)
       expect.eq(r.m.state, "race")
     end)
 
+    it("the dev / operator keyboard shortcut (ctx.handOverLost) hands the lost seats over at once, but is never needed", function()
+      local r = twoPads()
+      r:unplug(1)
+      r:run(1.0)
+      expect.eq(#r:cmds("handOver"), 0)
+      local ctx = { focused = true, padsLost = { 1 }, race = { state = "heat", phase = "racing" }, handOverLost = true,
+        active = {}, held = {} }
+      local cmds = require("src.arcade.machine").update(r.m, 0.016, {}, ctx)
+      expect.eq(cmds[1].cmd, "handOver")
+      expect.eq(cmds[1].slot, 1)
+    end)
+
     it("the lost seat itself cannot hand itself over, and a short B does not", function()
       local r = twoPads()
       r:unplug(1)

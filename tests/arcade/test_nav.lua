@@ -40,10 +40,9 @@ return function(T)
     it("a direction repeats after 0.40 s and then every 0.12 s", function()
       local n = Nav.new(Config.nav)
       local times = {}
-      local t = 0
       for i = 1, 300 do
         local ev = n:update(0.01, phys({ [2] = { "down" } }), true)
-        t = i * 0.01
+        local t = i * 0.01
         for _ in ipairs(ev) do times[#times + 1] = t end
       end
       expect.near(times[1], 0.01, 1e-9, "the fresh edge fires at once")

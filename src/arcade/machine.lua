@@ -318,7 +318,7 @@ local function normaliseCtx(ctx)
     active = ctx.active or {}, focused = ctx.focused ~= false, padsLost = ctx.padsLost or {},
     race = ctx.race, demoFinished = ctx.demoFinished == true, records = ctx.records,
     assetsReady = ctx.assetsReady ~= false, held = ctx.held or {}, operatorQuit = ctx.operatorQuit == true,
-    devUsed = ctx.devUsed == true,
+    devUsed = ctx.devUsed == true, handOverLost = ctx.handOverLost == true,
   }
   c.lostSet = {}
   for _, slot in ipairs(c.padsLost) do c.lostSet[slot] = true end
@@ -612,7 +612,7 @@ local function heatTick(m, dt, ctx, cmds)
       end
       local byB = false
       for _, t in pairs(m.x.lostBT) do if t >= cfg.lost.b_hold then byB = true end end
-      if byB or m.x.lostT >= cfg.lost.handover then
+      if byB or ctx.handOverLost or m.x.lostT >= cfg.lost.handover then
         for _, slot in ipairs(lost) do
           handOver(m, slot, "lost", cmds)
         end

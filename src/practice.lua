@@ -64,7 +64,7 @@ function Game:setResolution(res)
   self.layout = Layout.fit(self.trackBuilt.bounds, res)
   Bikes.setResolution(res)
   self:rebuildCanvases()
-  self.post = Post.load(Screen.h)
+  self.post = Post.load(Screen.w, Screen.h)
 end
 
 -- Canvases can be cleared when the window mode changes, so static art is rebuilt.

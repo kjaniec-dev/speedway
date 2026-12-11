@@ -119,6 +119,7 @@ local function bakeSize(id, cfg)
       local heading = h * 2 * math.pi / N
       local ro = { S = S, ss = 4, cell = cell, lean = pose.lean, pitch = pose.pitch, heading = heading, shadow = true, shadowCell = scell }
       local codes, shadow, depths = Render.sprite(bodyVox, ro)
+      codes = Render.clean(codes, cell)
       for _, team in ipairs(Palette.TEAM_ORDER) do
         local rgba, box = Render.colourize(codes, cell, team, depths)
         add("body_" .. team, (pi - 1) * N + h, rgba, cell, box)
@@ -141,6 +142,7 @@ local function bakeSize(id, cfg)
       local heading = h * 2 * math.pi / N
       local codes, shadow, depths = Render.sprite(vox, { S = S, ss = 4, cell = bcell, lean = w.lean, oy = w.oy, oz = w.oz,
         heading = heading, shadow = true, shadowCell = bcell })
+      codes = Render.clean(codes, bcell)
       for _, team in ipairs(Palette.TEAM_ORDER) do
         local rgba, box = Render.colourize(codes, bcell, team, depths)
         add("wreck_" .. team, (wi - 1) * N + h, rgba, bcell, box)
@@ -157,6 +159,7 @@ local function bakeSize(id, cfg)
     for h = 0, NR - 1 do
       local heading = h * 2 * math.pi / NR
       local codes, shadow, depths = Render.sprite(vox, { S = S, ss = 4, cell = bcell, lean = 0, heading = heading, shadow = true, shadowCell = bcell })
+      codes = Render.clean(codes, bcell)
       for _, team in ipairs(Palette.TEAM_ORDER) do
         local rgba, box = Render.colourize(codes, bcell, team, depths)
         add("rider_" .. team, (fi - 1) * NR + h, rgba, bcell, box)

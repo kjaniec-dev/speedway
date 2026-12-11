@@ -5,7 +5,9 @@ local Layout = require("src.render.layout")
 
 local Screen = {
   res = "640x512",
-  integer = true, -- integer scaling when the window is large enough
+  -- "integer": whole-number scale factors only (letterboxed); "fit": the largest aspect-correct scale,
+  -- fractional when needed, kept sharp by the presentation shader's sharp-bilinear sampling.
+  mode = "integer",
 }
 
 local canvas, scale, ox, oy
@@ -33,7 +35,8 @@ function Screen.resize()
   local pw, ph = love.graphics.getPixelDimensions()
   local dpi = love.graphics.getDPIScale()
   local s = math.min(pw / Screen.w, ph / Screen.h)
-  if Screen.integer and s >= 1 then s = math.floor(s) end
+  if Screen.mode == "integer" and s >= 1 then s = math.floor(s) end
+  Screen.deviceScale = s
   scale = s / dpi
   ox = math.floor((pw - Screen.w * s) / 2) / dpi
   oy = math.floor((ph - Screen.h * s) / 2) / dpi
@@ -48,11 +51,26 @@ function Screen.begin()
   love.graphics.clear(0, 0, 0, 1)
 end
 
+-- Switch between integer and fit scaling; returns the new mode.
+function Screen.toggleMode()
+  Screen.mode = (Screen.mode == "integer") and "fit" or "integer"
+  Screen.resize()
+  return Screen.mode
+end
+
 function Screen.finish(shader)
   love.graphics.setCanvas()
   love.graphics.clear(0, 0, 0, 1)
   love.graphics.setColor(1, 1, 1, 1)
-  if shader then love.graphics.setShader(shader) end
+  -- the shader samples with its own sharpening, so it wants a linear canvas; without it stay nearest
+  canvas:setFilter(shader and "linear" or "nearest", shader and "linear" or "nearest")
+  if shader then
+    local ds = Screen.deviceScale or 1
+    shader:send("scale", ds)
+    -- scanlines only line up with the pixel rows at whole-number scales; a fractional scale would beat
+    shader:send("scan", (math.abs(ds - math.floor(ds + 0.5)) < 0.001) and 1.0 or 0.0)
+    love.graphics.setShader(shader)
+  end
   love.graphics.draw(canvas, ox, oy, 0, scale, scale)
   love.graphics.setShader()
 end

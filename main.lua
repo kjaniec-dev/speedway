@@ -12,6 +12,9 @@
 --   --dev                 dev tools (telemetry, tuning, debug keys); ignored when
 --                         config/build.lua sets allow_dev = false
 --   --res=640x512|512x384 logical resolution
+--   --scale=integer|fit                    window scaling (F9 toggles): whole-number scale (default) or the largest
+--                                          aspect-correct scale kept sharp by the presentation shader
+--   --window=WxH          (dev) window size in pixels, for scaling checks
 --   --look=day|night                       daylight (default) or floodlit presentation
 --   --slide=hybrid|natural|assisted
 --   --fullscreen
@@ -20,6 +23,7 @@
 --   --ffwd=TICKS --stop=heat|result|standings|final   (dev) simulate ahead before showing
 --   --clean                                         (dev) start with the telemetry panel hidden
 --   --fallat=TICK[,RIDER[,serious]]               (dev) force a fall of RIDER (default 2) at world tick TICK
+--   --perf=N                                       (dev) measure N frames of the real loop (tools/perf.lua)
 --   --seq=N [--seqstep=TICKS] [--seqdir=NAME]       (dev) capture N consecutive frames, advancing the
 --                         simulation TICKS (default 4) per frame; PNGs go to <save dir>/NAME (default seq)
 --   --smoke=single|heats [--behaviour=clean|creep|gas|carry|idle] [--rounds=N]
@@ -111,12 +115,24 @@ function love.load(arglist)
       demo = args.humans == "0",
     })
   end
+  if args.scale == "fit" or args.scale == "integer" then
+    Screen.mode = args.scale
+    Screen.resize()
+  end
+  if dev and args.window then
+    local w, h = tostring(args.window):match("^(%d+)x(%d+)$")
+    if w then
+      love.window.updateMode(tonumber(w), tonumber(h), { resizable = true, minwidth = 200, minheight = 150 })
+      game:resized()
+    end
+  end
   if dev and args.clean then require("src.dev.overlay").showTelemetry = false end
   if dev and tonumber(args.seq) then
     seq = { count = tonumber(args.seq), step = tonumber(args.seqstep) or 4, dir = args.seqdir or "seq", n = 0 }
     love.filesystem.createDirectory(seq.dir)
   end
   if build.allow_dev and args.smoke and game then require("tools.smoke").install(game, args) end
+  if dev and tonumber(args.perf) and game then require("tools.perf").install(game, args) end
   if args.fullscreen then
     love.window.setFullscreen(true, "desktop")
     game:resized()

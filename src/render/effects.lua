@@ -39,6 +39,9 @@ function Effects.new(L, opts)
     self.x[i], self.y[i], self.z[i], self.vx[i], self.vy[i], self.vz[i] = 0, 0, 0, 0, 0, 0
     self.age[i], self.max[i], self.size[i], self.kind[i], self.shade[i] = 0, 1, 1, 1, 1
   end
+  self.puffs = Effects.makePuffs()
+  self.stampN = 0
+  self.stampX, self.stampY, self.stampL = {}, {}, {}
   self.fadeTimer = 0
   self.last = { {}, {}, {}, {} }
   self.carry = { 0, 0, 0, 0 } -- fractional particle emission remainders per rider
@@ -50,6 +53,37 @@ function Effects.new(L, opts)
   local d = self.dirt
   self.dustColour = { lerpc(d[1], 1.0, 0.42), lerpc(d[2], 0.93, 0.42), lerpc(d[3], 0.84, 0.42) }
   return self
+end
+
+-- Soft pixel-art dust puffs: white discs of several sizes, shaded from the light (upper left) to the
+-- lower right, with a dithered rim so the edge is never a hard square. Tinted at draw time.
+local PUFF_SIZES = { 2, 3, 4, 5, 6, 8, 10, 12 }
+function Effects.makePuffs()
+  local out = {}
+  local bayer = { { 0, 2 }, { 3, 1 } }
+  for k, size in ipairs(PUFF_SIZES) do
+    local img = love.image.newImageData(size, size)
+    local c, r = (size - 1) / 2, size / 2
+    for y = 0, size - 1 do
+      for x = 0, size - 1 do
+        local dx, dy = (x - c) / r, (y - c) / r
+        local d = sqrt(dx * dx + dy * dy)
+        local a = 0
+        if d <= 0.78 then a = 1
+        elseif d <= 1.08 then
+          local t = (1.08 - d) / 0.3 -- 1 inside .. 0 outside
+          a = (t * 4 > bayer[y % 2 + 1][x % 2 + 1] + 0.5) and 1 or 0
+        end
+        local lit = 1 - 0.2 * (dx * 0.6 + dy * 0.8 + 1) / 2 -- brighter towards the upper left
+        local v = floor(lit * 4 + 0.5) / 4
+        img:setPixel(x, y, v, v, v, a)
+      end
+    end
+    local tex = love.graphics.newImage(img)
+    tex:setFilter("nearest", "nearest")
+    out[k] = { tex = tex, size = size }
+  end
+  return out
 end
 
 -- Wipe the fast-fading layer and all particles; `wearToo` also clears the persistent wear layer
@@ -266,6 +300,20 @@ function Effects:tick(world, dt, events)
   love.graphics.push("all")
   love.graphics.setCanvas(self.marks)
   love.graphics.setLineStyle("rough")
+  -- gravel that has landed since the last tick stays on the surface as loose pebbles (wear layer)
+  if self.stampN > 0 then
+    love.graphics.setCanvas(self.wear)
+    for k = 1, self.stampN do
+      if self.stampL[k] then
+        love.graphics.setColor(0.93, 0.74, 0.5, 0.45)
+      else
+        love.graphics.setColor(0.2, 0.11, 0.06, 0.5)
+      end
+      love.graphics.rectangle("fill", self.stampX[k], self.stampY[k], 1, 1)
+    end
+    self.stampN = 0
+    love.graphics.setCanvas(self.marks)
+  end
   for i, rider in ipairs(world.riders) do
     local b = rider.bike
     local rx, ry = rearWheel(self, b, params)
@@ -371,6 +419,12 @@ function Effects:tick(world, dt, events)
           if k == KIND_SPARK then
             self.age[i] = self.max[i] -- sparks die on the ground
           else
+            if k == KIND_GRAVEL and self.stampN < 48 and self.rnd:random() < 0.3 then
+              local n = self.stampN + 1
+              self.stampN = n
+              self.stampX[n], self.stampY[n] = floor(L.ox + self.x[i] * L.ppm), floor(L.oy - self.y[i] * L.ppm)
+              self.stampL[n] = self.shade[i] > 0.78
+            end
             self.z[i] = 0
             self.vz[i] = -self.vz[i] * 0.25
             self.vx[i], self.vy[i] = self.vx[i] * 0.4, self.vy[i] * 0.4
@@ -404,22 +458,26 @@ end
 function Effects:drawDust()
   local L, dc = self.L, self.dustColour
   local zpx = self.zpx
+  local puffs = self.puffs
+  local np = #puffs
   for i = 1, self.n do
     if self.kind[i] == KIND_DUST then
       local t = self.age[i] / self.max[i]
       local sx, sy = L.ox + self.x[i] * L.ppm, L.oy - self.y[i] * L.ppm - self.z[i] * zpx
-      local px = (self.size[i] + t * 0.9) * L.ppm * 0.9
-      local a = 0.34 * (1 - t) ^ 1.3
+      local px = (self.size[i] + t * 1.2) * L.ppm * 1.1
+      local a = 0.30 * (1 - t) ^ 1.4
       local sh = self.shade[i]
-      px = floor(px + 0.5)
-      if px >= 1 then
-        local x0, y0 = floor(sx - px / 2), floor(sy - px / 2)
-        love.graphics.setColor(dc[1] * sh * 0.88, dc[2] * sh * 0.88, dc[3] * sh * 0.88, a)
-        love.graphics.rectangle("fill", x0, y0, px, px)
-        if px >= 4 then
-          love.graphics.setColor(min(1, dc[1] * sh * 1.1), min(1, dc[2] * sh * 1.1), min(1, dc[3] * sh * 1.1), a * 0.9)
-          love.graphics.rectangle("fill", x0 + 1, y0 + 1, px - 3, px - 3)
-        end
+      -- pick the nearest puff size
+      local best, bd = 1, 1e9
+      for k = 1, np do
+        local d = abs(puffs[k].size - px)
+        if d < bd then best, bd = k, d end
+      end
+      if px >= 1.6 and a > 0.01 then
+        local pf = puffs[best]
+        local c1, c2, c3 = min(1, dc[1] * sh * 1.04), min(1, dc[2] * sh * 1.04), min(1, dc[3] * sh * 1.04)
+        love.graphics.setColor(c1, c2, c3, a)
+        love.graphics.draw(pf.tex, floor(sx - pf.size / 2), floor(sy - pf.size / 2))
       end
     end
   end
@@ -458,8 +516,16 @@ function Effects:drawAir()
         else
           love.graphics.setColor(d[1] * 0.55, d[2] * 0.5, d[3] * 0.45, a)
         end
-        local px = self.size[i] > 3.4 and 2 or 1
-        love.graphics.rectangle("fill", floor(sx), floor(sy - z * zpx), px, px)
+        local gx, gy = floor(sx), floor(sy - z * zpx)
+        if self.size[i] > 3.4 then
+          love.graphics.rectangle("fill", gx, gy, 2, 2)
+          if k ~= KIND_CLOD then
+            love.graphics.setColor(min(1, d[1] * 1.7), min(1, d[2] * 1.6), min(1, d[3] * 1.5), a)
+            love.graphics.rectangle("fill", gx, gy, 1, 1)
+          end
+        else
+          love.graphics.rectangle("fill", gx, gy, 1, 1)
+        end
       end
     end
   end

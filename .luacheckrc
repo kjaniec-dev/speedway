@@ -22,3 +22,4 @@ files["conf.lua"] = { globals = { "love" } }
 files["tools/"] = { max_line_length = 200 }
 files["tests/"].max_line_length = 160
 files["tools/smoke.lua"] = { globals = { "love" } } -- replaces love callbacks to script a player
+files["tools/perf.lua"] = { globals = { "love" } } -- wraps love.update/draw to time them

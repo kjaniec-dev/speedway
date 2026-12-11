@@ -81,7 +81,7 @@ function Game:setResolution(res)
   self.layout = Layout.fit(self.trackBuilt.bounds, res)
   Bikes.setResolution(res)
   self:rebuildCanvases()
-  self.post = Post.load(Screen.h)
+  self.post = Post.load(Screen.w, Screen.h)
 end
 
 function Game:rebuildCanvases()
@@ -386,6 +386,7 @@ end
 
 function Game:keypressed(key)
   if key == "escape" then love.event.quit() return end
+  if key == "f9" then Screen.toggleMode() return end
   if key == "f11" or (key == "return" and love.keyboard.isDown("lalt", "ralt")) then
     Screen.toggleFullscreen()
     self:resized()

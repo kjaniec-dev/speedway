@@ -245,6 +245,33 @@ end
 
 -- Resolve material/tone codes into RGBA bytes for a team, adding the 1 px outline.
 -- Returns rgba (flat, cell*cell*4) and the tight bounding box (x0, y0, x1, y1) or nil.
+-- Denoise: a pixel whose tone differs from the (agreeing) majority of its same-material neighbours
+-- is a dither artefact of the mode filter, not a detail; specular glints (tone 6) are kept.
+function Render.clean(codes, cell)
+  local out = {}
+  for i = 1, cell * cell do out[i] = codes[i] end
+  for y = 1, cell - 2 do
+    for x = 1, cell - 2 do
+      local i = y * cell + x + 1
+      local c = codes[i]
+      if c ~= 0 and c % 8 ~= 6 then
+        local m, t = floor(c / 8), c % 8
+        local n1, n2, n3, n4 = codes[i - 1], codes[i + 1], codes[i - cell], codes[i + cell]
+        local same, tone, agree = 0, nil, 0
+        for _, n in ipairs({ n1, n2, n3, n4 }) do
+          if n ~= 0 and floor(n / 8) == m then
+            same = same + 1
+            local nt = n % 8
+            if tone == nil then tone, agree = nt, 1 elseif nt == tone then agree = agree + 1 end
+          end
+        end
+        if same >= 3 and agree >= 3 and tone ~= t and tone ~= 6 then out[i] = m * 8 + tone end
+      end
+    end
+  end
+  return out
+end
+
 local GROUPOF = {}
 for i, name in ipairs(Model.MATS) do GROUPOF[i] = Palette.GROUP[name] or "bike" end
 

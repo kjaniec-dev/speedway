@@ -79,6 +79,7 @@ for r, i in ipairs(list) do
     local ro = { S = S, ss = 4, cell = CELL, heading = heading, shadow = true }
     for k, v in pairs(e.opts) do ro[k] = v end
     local body, shadow, depths = Render.sprite(e.vox, ro)
+    body = Render.clean(body, CELL)
     local sh = {}
     for j = 1, CELL * CELL * 4 do sh[j] = 0 end
     for j = 1, CELL * CELL do

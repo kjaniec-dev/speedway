@@ -4,6 +4,7 @@
 local Gfx = require("src.render.stadium.gfx")
 local PixelFont = require("src.render.pixelfont")
 local Props = require("src.render.stadium.props")
+local Stands = require("src.render.stadium.stands")
 
 local Infield = {}
 
@@ -52,10 +53,12 @@ function Infield.grass(C)
   C.infieldStencil = true
 end
 
+-- Paint on grass: a darker offset copy under the lettering, both slightly translucent
 local function paintText(text, cx, y, scale, fill, ink, a)
   local w = PixelFont.width(text, scale)
   local x = floor(cx - w / 2)
-  PixelFont.outlined(text, x, y, { fill[1], fill[2], fill[3], a }, scale, { ink[1], ink[2], ink[3], a * 0.9 })
+  PixelFont.print(text, x + scale, y + scale, { ink[1], ink[2], ink[3], a * 0.55 }, scale, false)
+  PixelFont.print(text, x, y, { fill[1], fill[2], fill[3], a }, scale, false)
 end
 
 function Infield.logo(C)
@@ -92,6 +95,26 @@ function Infield.logo(C)
     local col = C.spec.logo.bedRGB[i % #C.spec.logo.bedRGB + 1]
     setc(col, 0.95)
     rect(rx - 30 + i * 4 + (i % 2), ry + r + 6 + (i % 3), 2, 2)
+  end
+end
+
+-- Low sponsor boards standing on the grass behind the kerb (infield side of both straights)
+function Infield.boards(C)
+  local list = C.sponsorsRGB
+  local k = 3
+  for _, b in ipairs(C.plan.infieldBoards) do
+    local x = b.x0
+    if not C.night then
+      setc(C.P.fence_shadow, 0.28)
+      rect(b.x0 + 2, b.y + b.h, b.x1 - b.x0, 2)
+    end
+    while x < b.x1 - 10 do
+      k = k % #list + 1
+      local s = list[k]
+      local w = math.min(PixelFont.width(s.text) + 8, b.x1 - x)
+      Stands.drawBoard(C, x, b.y, w, b.h, s, false)
+      x = x + w
+    end
   end
 end
 

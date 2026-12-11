@@ -103,7 +103,8 @@ local function buildNight(C, lamps)
   local small = Gfx.radialSprite(64, 2.0)
   local mask, q = softMask(C, -0.9, Plan.APRON + 0.2)
   local cxs, cys = L.ox, L.oy
-  local reachX, reachY = L.w * 0.34, L.h * 0.30
+  local reach = lk.reach or { 0.27, 0.24 }
+  local reachX, reachY = L.w * reach[1], L.h * reach[2]
 
   -- multiply layer ---------------------------------------------------------------------------------------
   love.graphics.push("all")
@@ -115,11 +116,30 @@ local function buildNight(C, lamps)
   love.graphics.draw(mask, 0, 0, 0, q, q)
   -- a lower level of light over the infield and the run-off from the pools
   for _, lp in ipairs(lamps) do
-    local px = lp[5] + (cxs - lp[5]) * 0.46
-    local py = lp[6] + (cys - lp[6]) * 0.66
-    pool(big, lp[5], lp[6], px, py, reachX * 1.05, reachY * 0.95, poolC[1], poolC[2], poolC[3], 0.62 * lk.poolStrength)
+    local px = lp[5] + (cxs - lp[5]) * 0.42
+    local py = lp[6] + (cys - lp[6]) * 0.62
+    pool(big, lp[5], lp[6], px, py, reachX, reachY, poolC[1], poolC[2], poolC[3], 0.66 * lk.poolStrength)
     love.graphics.setColor(0.9, 0.85, 0.65, 1)
     love.graphics.draw(small, lp[1] - 26, lp[2] - 26, 0, 52 / 64, 52 / 64)
+  end
+  -- the stands carry their own roof lights: a wash that is brightest at the front rows
+  local plan = C.plan
+  for _, band in ipairs({ plan.top, plan.bottom }) do
+    local seg = band.stand
+    local y0, y1 = min(band.frontY, band.backY), max(band.frontY, band.backY)
+    local steps = y1 - y0 + 1
+    for i = 0, steps - 1 do
+      local t = i / max(1, steps - 1)
+      local front = band == plan.top and (1 - t) or t
+      local k = (lk.standLight or 0.34) * (0.55 + 0.45 * front)
+      love.graphics.setColor(k * 0.95, k * 0.92, k * 0.8, 1)
+      love.graphics.rectangle("fill", seg.x0, y0 + i, seg.w, 1)
+    end
+  end
+  for _, seg in ipairs({ plan.top.pits, plan.top.plaza, plan.bottom.yard, plan.bottom.plaza }) do
+    local band = (seg == plan.top.pits or seg == plan.top.plaza) and plan.top or plan.bottom
+    love.graphics.setColor(0.2, 0.19, 0.16, 1)
+    love.graphics.rectangle("fill", seg.x0, min(band.frontY, band.backY), seg.w, band.depth + 1)
   end
   -- lit emissive objects (windows, boards, screens) are not darkened
   for _, e in ipairs(C.emissive) do
@@ -139,9 +159,9 @@ local function buildNight(C, lamps)
   love.graphics.draw(mask, 0, 0, 0, q, q)
   -- warm pool highlights stack where pools overlap
   for _, lp in ipairs(lamps) do
-    local px = lp[5] + (cxs - lp[5]) * 0.46
-    local py = lp[6] + (cys - lp[6]) * 0.66
-    pool(big, lp[5], lp[6], px, py, reachX * 0.8, reachY * 0.72, 1.0, 0.86, 0.6, 0.20)
+    local px = lp[5] + (cxs - lp[5]) * 0.42
+    local py = lp[6] + (cys - lp[6]) * 0.62
+    pool(big, lp[5], lp[6], px, py, reachX * 0.85, reachY * 0.8, 1.0, 0.86, 0.6, 0.22)
     -- cone of light
     cone(lp, px, py, reachY * 0.55, 0.07, 1, 0.92, 0.7)
   end

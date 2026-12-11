@@ -3,7 +3,7 @@
 -- costs one quad draw from one shared canvas (LÖVE batches those), nothing is allocated per frame.
 --
 --   local A = Anim.new(frames)
---   A:add(x, y, w, h, rate, phase, drawFn, layer)   -- drawFn(frame) paints in screen coordinates
+--   A:add(x, y, w, h, rate, phase, drawFn, layer, idle)   -- drawFn(frame) paints in screen coordinates
 --   A:bake()                                         -- renders all frames into one canvas
 --   A:draw(time, layer)                              -- layer "base" (default) or "glow" (additive)
 -- Frame choice = floor(time * rate + phase) % frames, so items of one set stay out of step.
@@ -16,9 +16,10 @@ function Anim.new(frames)
   return setmetatable({ frames = frames or 6, items = {}, canvas = nil, cost = 0 }, Anim)
 end
 
-function Anim:add(x, y, w, h, rate, phase, drawFn, layer)
+-- idle = number of extra "empty" frames after the real ones (the item rests for idle/rate seconds)
+function Anim:add(x, y, w, h, rate, phase, drawFn, layer, idle)
   local it = { x = floor(x), y = floor(y), w = floor(w), h = floor(h), rate = rate, phase = phase or 0, draw = drawFn,
-    layer = layer or "base" }
+    layer = layer or "base", idle = idle or 0 }
   self.items[#self.items + 1] = it
   return it
 end
@@ -77,8 +78,8 @@ function Anim:draw(time, layer)
   for i = 1, #items do
     local it = items[i]
     if it.layer == layer then
-      local k = floor(time * it.rate + it.phase) % F + 1
-      love.graphics.draw(cv, it.quads[k], it.x, it.y)
+      local k = floor(time * it.rate + it.phase) % (F + it.idle) + 1
+      if k <= F then love.graphics.draw(cv, it.quads[k], it.x, it.y) end
     end
   end
   love.graphics.setBlendMode("alpha")

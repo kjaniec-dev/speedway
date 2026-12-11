@@ -95,44 +95,56 @@ function Areas.pits(C, band)
   local x0, y0, w, h = rectOf(band, band.pits)
   local big = C.big
   groundFill(C, x0, y0, w, h)
-  -- bay paint
-  setc(P.road_line, 0.4)
-  for bx = x0 + 2, x0 + w - 2, floor(w / 4) do rect(bx, y0 + h - (big and 24 or 15), 1, big and 20 or 12) end
-  -- rear row: team truck and van
-  local rearH = big and 11 or 0
+  -- bay paint: faint lane lines between the bays
+  setc(P.road_line, 0.22)
+  for bx = x0 + 2, x0 + w - 2, floor(w / 4) do rect(bx, y0 + (big and 36 or 17), 1, big and 14 or 8) end
+  -- rear row: team truck and van, generator, fuel drums
   if big then
-    Props.vehicle(C, x0 + 4, y0 + 2, 30, rearH - 2, "truck", { 0.92, 0.93, 0.96 }, { 0.12, 0.3, 0.75 })
-    Props.vehicle(C, x0 + 44, y0 + 2, 20, rearH - 2, "van", { 0.82, 0.18, 0.15 }, { 1, 1, 1 })
-    -- generator, fuel drums, cable run
+    Props.vehicle(C, x0 + 4, y0 + 2, 30, 9, "truck", { 0.92, 0.93, 0.96 }, { 0.12, 0.3, 0.75 })
+    Props.vehicle(C, x0 + 44, y0 + 2, 20, 9, "van", { 0.82, 0.18, 0.15 }, { 1, 1, 1 })
     setc({ 0.25, 0.4, 0.3 })
     rect(x0 + 70, y0 + 2, 9, 6)
     setc({ 0.9, 0.8, 0.2 })
     rect(x0 + 71, y0 + 3, 3, 1)
-    for i = 0, 2 do
-      Gfx.disc(x0 + 84 + i * 3, y0 + 5, 1, { 0.85, 0.15, 0.12 })
+    for i = 0, 2 do Gfx.disc(x0 + 84 + i * 3, y0 + 5, 1, { 0.85, 0.15, 0.12 }) end
+    -- cable run from the generator along the tents, with two crossing ramps
+    setc(P.cable)
+    rect(x0 + 74, y0 + 9, 1, 3)
+    rect(x0 + 6, y0 + 12, 69, 1)
+    for _, rx in ipairs({ 26, 52 }) do
+      setc(P.fence_shadow)
+      rect(x0 + rx, y0 + 11, 5, 3)
+      setc(P.hi_vis)
+      rect(x0 + rx + 1, y0 + 11, 1, 3)
+      rect(x0 + rx + 3, y0 + 11, 1, 3)
     end
   end
-  -- tents
+  -- tents: striped canopy over a workbench, bike and crew in the yard in front of every bay
   local bays = big and 4 or 3
   local bw = floor((w - 6) / bays)
-  local ch = big and 10 or 7
-  local oh = big and 11 or 8
-  local ty = y0 + (big and 13 or 2)
+  local ch = big and 9 or 6
+  local oh = big and 7 or 4
+  local ty = y0 + (big and 14 or 2)
   local tents = C.spec.pits.tentsRGB
+  local crew = C.spec.pits.crewRGB
   C.pitSpots = {}
   for i = 1, bays do
     local tx = x0 + 3 + (i - 1) * bw
     local tw = bw - 2
     local col = tents[(i - 1) % #tents + 1]
-    -- shadow and interior
+    local team = crew[(i - 1) % #crew + 1]
+    -- shadow and dark interior with a workbench
     setc(P.fence_shadow, 0.35)
     rect(tx + 2, ty + 2, tw, ch + oh)
     setc({ 0.07, 0.08, 0.1 })
     rect(tx + 1, ty + ch, tw - 2, oh)
-    setc(shade(P.asphalt, 1.0))
-    rect(tx + 1, ty + ch + 1, tw - 2, oh - 1)
-    -- bike under the canopy + crew
-    Props.bike(C, tx + 3, ty + ch + 2, C.spec.pits.crewRGB[(i - 1) % #C.spec.pits.crewRGB + 1], big and 14 or 11)
+    setc(P.wood)
+    rect(tx + 2, ty + ch + 1, tw - 4, 2)
+    setc(shade(P.wood, 1.3))
+    rect(tx + 2, ty + ch + 1, tw - 4, 1)
+    setc({ 0.8, 0.82, 0.9 })
+    rect(tx + 4, ty + ch + 1, 2, 1)
+    rect(tx + tw - 7, ty + ch + 1, 3, 1)
     -- canopy with stripes, ridge and scalloped valance
     setc(col)
     rect(tx, ty, tw, ch)
@@ -149,38 +161,42 @@ function Areas.pits(C, band)
     setc(P.steel)
     rect(tx, ty + ch, 1, oh)
     rect(tx + tw - 1, ty + ch, 1, oh)
-    if big then
-      PixelFont.print(tostring(i), tx + floor((tw - 5) / 2), ty + 2, { 1, 1, 1 }, 1, true)
-    end
-    -- crew member (animated in alternating bays)
-    local mx, my = tx + tw - 7, ty + ch + 3
-    local shirt = C.spec.pits.crewRGB[(i - 1) % #C.spec.pits.crewRGB + 1]
+    if big then PixelFont.print(tostring(i), tx + floor((tw - 5) / 2), ty + 1, { 1, 1, 1 }, 1, true) end
+    if C.night then C.emit(tx + 1, ty + ch + 1, tw - 2, oh - 1, 1.0, 0.75, 0.4, 0.3) end
+    C.pitSpots[i] = { x = tx, y = ty, w = tw }
+    -- parked bike in front of the tent, crew beside it
+    local by = ty + ch + oh + (big and 3 or 2)
+    Props.bike(C, tx + 1, by, team, big and 15 or 12)
+    local mx, my = tx + (big and 18 or 14), by - 2
     if i % 2 == 1 then
       C.anim:add(mx - 1, my - 2, 8, 9, 3.5, i, function(k)
-        Props.mechanic(C, mx, my, shirt, ({ 0, 1, 2, 1, 0, 0 })[k])
+        Props.mechanic(C, mx, my, team, ({ 0, 1, 2, 1, 0, 0 })[k])
       end)
     else
-      Props.mechanic(C, mx, my, shirt, 0)
+      Props.mechanic(C, mx, my, team, 0)
     end
-    if C.night then C.emit(tx + 1, ty + ch, tw - 2, oh, 1.0, 0.8, 0.5, 0.55) end
-    C.pitSpots[i] = { x = tx, y = ty, w = tw }
-    -- tool chest and tyres beside the bay
     if big then
       setc({ 0.75, 0.15, 0.12 })
-      rect(tx + 1, ty + ch + oh + 1, 5, 3)
+      rect(tx + 1, by + 8, 5, 3)
       setc({ 0.95, 0.4, 0.3 })
-      rect(tx + 1, ty + ch + oh + 1, 5, 1)
-      Props.tyres(C, tx + tw - 8, ty + ch + oh + 3, i % 2 == 0)
+      rect(tx + 1, by + 8, 5, 1)
+      Props.tyres(C, tx + tw - 7, by + 9, i % 2 == 0)
     end
   end
-  -- front: low hazard barrier with a gate gap, wire fence on the stand side
-  local fy = y0 + h - 4
+  -- front: low hazard barrier with a gate gap
+  local fy = y0 + h - 3
   hazard(x0 + 1, fy, floor(w * 0.36), 2, P)
   hazard(x0 + floor(w * 0.64), fy, w - floor(w * 0.64) - 1, 2, P)
   setc(P.steel)
   rect(x0 + floor(w * 0.36), fy - 1, 1, 4)
   rect(x0 + floor(w * 0.64) - 1, fy - 1, 1, 4)
-  if big then PixelFont.print("PITS", x0 + floor(w * 0.5) - 12, fy - 9, { 1, 0.95, 0.35 }, 1, true) end
+  if big then
+    setc(P.steel_dark)
+    rect(x0 + floor(w * 0.5) - 11, fy - 8, 22, 7)
+    setc({ 0.15, 0.55, 0.3 })
+    rect(x0 + floor(w * 0.5) - 10, fy - 7, 20, 5)
+    PixelFont.print("PITS", x0 + floor(w * 0.5) - 11, fy - 8, { 1, 1, 1 }, 1, false)
+  end
   fenceV(C, x0 + w - 1, y0, h)
 end
 
@@ -242,23 +258,7 @@ function Areas.scoreCorner(C, band)
     setc(k % 2 == 1 and { 1, 0.15, 0.1 } or { 0.35, 0.06, 0.05 })
     rect(lx, ly, 3, 3)
   end)
-  -- marshals' hut and a flag
   if big then
-    local hx, hy = x0 + 6, y0 + h - 17
-    setc(P.fence_shadow, 0.35)
-    rect(hx + 2, hy + 2, 22, 12)
-    setc({ 0.93, 0.93, 0.9 })
-    rect(hx, hy, 22, 12)
-    setc({ 0.78, 0.18, 0.14 })
-    rect(hx - 1, hy - 1, 24, 4)
-    setc({ 0.45, 0.1, 0.08 })
-    rect(hx - 1, hy + 2, 24, 1)
-    setc(P.glass)
-    rect(hx + 3, hy + 5, 8, 4)
-    setc({ 0.9, 0.1, 0.1 })
-    rect(hx + 15, hy + 5, 5, 1)
-    rect(hx + 17, hy + 3, 1, 5)
-    if C.night then C.emit(hx + 3, hy + 5, 8, 4, 1.0, 0.85, 0.5, 0.85) end
     Props.flagPole(C, x0 + w - 12, y0 + h - 24, 22, 9, 6, { 0.95, 0.85, 0.1 }, { 0.1, 0.1, 0.12 }, 2)
   end
 end

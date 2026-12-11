@@ -88,6 +88,10 @@ end
 function Game:rebuildCanvases()
   self.art = Stadium.build(self.trackBuilt, self.layout, { look = self.look })
   self.stadium = self.art.base
+  if self.dev then
+    print(("stadium (%s, %s): built in %.0f ms, %d animated items"):format(self.res, self.look, self.art.buildMs,
+      #self.art.anim.items))
+  end
   self.effects = Effects.new(self.layout, {
     dirt = self.art.dirt, vscale = Bikes.pxPerMetre() / self.layout.ppm, shake = not self.opts.noshake,
   })

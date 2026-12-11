@@ -81,6 +81,17 @@ function Plan.compute(_, L, spec)
   local rx, ry = toS(rt.x, rt.y)
   plan.refTower = { x = floor(rx), y = floor(ry) }
   addRect(plan.rects, "refTower", "infield", plan.refTower.x - 10, plan.refTower.y - 28, 22, 34)
+  -- low advertising boards on the infield grass, behind the kerb of both straights
+  plan.infieldBoards = {}
+  local bh = plan.big and 7 or 6
+  for _, def in ipairs({ { -17, 17, 9.5 }, { -17, 4, -8.5 } }) do
+    local x0w, x1w, yw = def[1], def[2], def[3]
+    local sx0, sy0 = toS(x0w, yw)
+    local sx1 = toS(x1w, yw)
+    local b = { x0 = floor(sx0), x1 = floor(sx1), y = floor(sy0) - (yw > 0 and 0 or bh), h = bh }
+    plan.infieldBoards[#plan.infieldBoards + 1] = b
+    addRect(plan.rects, "infield.boards" .. #plan.infieldBoards, "infield", b.x0, b.y, b.x1 - b.x0, bh + 1)
+  end
   local sb = spec.timing or { x = 22.5, y = 1.5 }
   local sx, sy = toS(sb.x, sb.y)
   plan.timing = { x = floor(sx), y = floor(sy), w = plan.big and 38 or 30, h = plan.big and 24 or 19 }

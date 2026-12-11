@@ -44,16 +44,16 @@ local function castShadows(C)
   local top = plan.top
   local x0, x1 = top.stand.x0 + 6, top.stand.x1 + (C.big and 16 or 12)
   local y0 = top.boardY + top.boardH
-  local len = C.big and 30 or 22
+  local len = C.big and 50 or 38
   for i = 0, len - 1 do
     local t = i / len
-    love.graphics.setColor(P.sky_shadow[1], P.sky_shadow[2], P.sky_shadow[3], 0.36 * (1 - t) ^ 1.4)
+    love.graphics.setColor(P.sky_shadow[1], P.sky_shadow[2], P.sky_shadow[3], 0.52 * (1 - t) ^ 1.5)
     love.graphics.rectangle("fill", x0 + i * 0.6, y0 + i, x1 - x0, 1)
   end
   -- the pit tents and scoreboard throw shorter ones
   for _, seg in ipairs({ top.pits, top.plaza }) do
-    for i = 0, 10 do
-      love.graphics.setColor(P.sky_shadow[1], P.sky_shadow[2], P.sky_shadow[3], 0.26 * (1 - i / 11))
+    for i = 0, 24 do
+      love.graphics.setColor(P.sky_shadow[1], P.sky_shadow[2], P.sky_shadow[3], 0.30 * (1 - i / 25) ^ 1.3)
       love.graphics.rectangle("fill", seg.x0 + i * 0.6, y0 + i, seg.w, 1)
     end
   end
@@ -103,6 +103,7 @@ function Stadium.build(tr, L, opts)
   Surface.dirt(C)
   Infield.grass(C)
   Infield.logo(C)
+  Infield.boards(C)
   love.graphics.setStencilTest()
   Surface.grassEdge(C)
   Surface.kerb(C)

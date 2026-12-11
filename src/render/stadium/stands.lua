@@ -64,13 +64,15 @@ local function drawBoard(C, x, y, w, h, s, big)
     setc(fg)
     rect(x + floor(w / 2) - 2, y + 2, 4, h - 4)
   end
-  if C.night then C.emit(x, y, w - 1, h, bg[1] * 0.42, bg[2] * 0.42, bg[3] * 0.42, 1) end
+  if C.night then C.emit(x, y, w - 1, h, bg[1] * 0.30, bg[2] * 0.30, bg[3] * 0.30, 1) end
   if big then
     -- tiny mount posts under the board
     setc(C.P.fence_shadow, 0.55)
     for px = x + 3, x + w - 4, 14 do rect(px, y + h, 1, 1) end
   end
 end
+
+Stands.drawBoard = drawBoard
 
 function Stands.drawBoards(C, band, top)
   local P = C.P
@@ -114,7 +116,7 @@ end
 -- Draw the still crowd; returns finalize(occluders) which registers the animated chunks once the
 -- structures that cover parts of the stand (roofs, boxes, bridge, banners) are known: a person under
 -- one of them must not be animated on top of it.
-local function placeCrowd(C, people, x0, x1, yTop, yBot, rate0)
+local function placeCrowd(C, people, x0, x1, yTop, yBot, rate0, waveRest)
   for _, p in ipairs(people.still) do
     Crowd.person(p, p.x, p.y, 0)
   end
@@ -133,6 +135,30 @@ local function placeCrowd(C, people, x0, x1, yTop, yBot, rate0)
           end
           if not hidden then list[#list + 1] = p end
         end
+      end
+      -- the wave: a band of raised arms (and a jump behind it) sweeping along the stand, then a rest
+      local waveList = {}
+      for _, p in ipairs(people.still) do
+        if p.x >= cx0 and p.x < cx0 + cw then
+          local hidden = false
+          for _, o in ipairs(occ) do
+            if p.x + 7 >= o[1] and p.x - 2 <= o[3] and p.y + 4 >= o[2] and p.y - 5 <= o[4] then hidden = true; break end
+          end
+          if not hidden then waveList[#waveList + 1] = p end
+        end
+      end
+      if #waveList > 0 then
+        local F = Crowd.FRAMES
+        local cycle = nChunks * F + waveRest
+        C.anim:add(cx0, yTop - 5, cw, yBot - yTop + 7, 7.0, cycle - ci * F, function(k)
+          local band0 = cx0 + (k - 1) * cw / F
+          local band1 = cx0 + k * cw / F
+          local prev0 = cx0 + (k - 2) * cw / F
+          for _, p in ipairs(waveList) do
+            if p.x >= band0 and p.x < band1 then Crowd.person(p, p.x, p.y, 1)
+            elseif p.x >= prev0 and p.x < band0 then Crowd.person(p, p.x, p.y, 2) end
+          end
+        end, "base", cycle - F)
       end
       if #list > 0 then
         local rate = rate0 + (ci % 4) * 0.45
@@ -237,9 +263,9 @@ local function drawMainStand(C, band)
   d = d + nUp * rowH
 
   -- people (before the boxes so the glass covers them)
-  local people = Crowd.generate(C.rnd, spec, rowsList, aisles, { x0 = x0, x1 = x1, clubs = 3, active = 0.2, pitch = 4 })
+  local people = Crowd.generate(C.rnd, spec, rowsList, aisles, { x0 = x0, x1 = x1, clubs = 3, active = 0.3, pitch = 4 })
   local yTop = Y(seatD)
-  local finalize = placeCrowd(C, people, x0, x1, yTop, Y(0), 6.0)
+  local finalize = placeCrowd(C, people, x0, x1, yTop, Y(0), 6.0, 42)
   local occ = {}
 
   -- glazed executive boxes in the middle of the stand
@@ -271,7 +297,7 @@ local function drawMainStand(C, band)
     drect(wx, boxD0, 1, boxD1)
     if C.night then
       local ya, yb = Y(boxD0 + 1), Y(boxD1 - 1)
-      C.emit(wx + 1, min(ya, yb), bwF - 2, abs(yb - ya), 1.0, 0.82, 0.45, 0.8)
+      C.emit(wx + 1, min(ya, yb), bwF - 2, abs(yb - ya), 1.0, 0.78, 0.4, 0.5)
     end
   end
   setc(P.steel_dark)
@@ -345,7 +371,6 @@ local function drawMainStand(C, band)
     local text = cfg.banner or "SPEEDWAY"
     PixelFont.print(text, x0 + 20, fy + 0, gold, 1, false)
     PixelFont.print("RACE DAY", x1 - 20 - PixelFont.width("RACE DAY"), fy + 0, { 0.9, 0.92, 1 }, 1, false)
-    PixelFont.print("WELCOME", x0 + floor((x1 - x0) * 0.20), fy + 0, { 0.9, 0.92, 1 }, 1, false)
   end
   if C.night then
     -- fascia and roof edge strip lights
@@ -481,10 +506,10 @@ local function drawTerrace(C, band)
     rowsList[#rowsList + 1] = { y = min(ya, yb) + (big and 0 or 0), x0 = x0, x1 = x1, depth01 = depth01 }
   end
   local people = Crowd.generate(C.rnd, spec, rowsList, aisles,
-    { x0 = x0, x1 = x1, clubs = 4, active = 0.22, pitch = 3 })
+    { x0 = x0, x1 = x1, clubs = 4, active = 0.3, pitch = 3 })
   local yTop = Y(seatD)
   -- the terrace people are drawn in a denser pitch; each row paints its own
-  local finalize = placeCrowd(C, people, x0, x1, min(yTop, Y(0)), max(yTop, Y(0)), 7.0)
+  local finalize = placeCrowd(C, people, x0, x1, min(yTop, Y(0)), max(yTop, Y(0)), 7.0, 30)
   local occ = {}
 
   -- crush barriers every third row, painted pen dividers
@@ -536,7 +561,7 @@ local function drawTerrace(C, band)
   for _, rf in ipairs(cfg.roofs or {}) do
     local rx0 = x0 + floor((x1 - x0) * rf[1])
     local rx1 = x0 + floor((x1 - x0) * rf[2])
-    local d0 = floor(seatD * 0.38)
+    local d0 = floor(seatD * 0.60)
     local d1 = depth - (big and 2 or 1)
     occRect(occ, Y, rx0 - 1, rx1 - rx0 + 2, d0 - 9, depth)
     -- roof shadow on the steps in front of it
@@ -622,23 +647,43 @@ local function drawTerrace(C, band)
     C.tunnel = { x = tx, w = tw, d = td, bandSign = 1 }
   end
 
-  -- banners hung over the front rail
-  local bannerText = { "NORTH END", "SINCE 1948", "GO GO GO" }
+  -- banners hung over the front rail (not across the tunnel or the footbridge)
+  local bannerText = { "NORTH END", "SINCE 1948", "GO RIDERS" }
   local bi = 0
-  for bx = x0 + 30, x1 - 80, 138 do
-    bi = bi + 1
-    local c = C.crowdClubs[(bi - 1) % #C.crowdClubs + 1]
-    local w = big and 50 or 38
-    occRect(occ, Y, bx, w + 2, 3, 3 + (big and 12 or 10))
-    setc(c[1])
-    drect(bx, 3, w, 3 + (big and 6 or 5))
-    setc(c[2])
-    drect(bx, 3, w, 4)
-    if big then
-      PixelFont.print(bannerText[(bi - 1) % #bannerText + 1], bx + 3, min(Y(4), Y(10)), c[2], 1, false)
+  local bh = big and 10 or 7
+  local keepOut = {}
+  if C.tunnel then keepOut[#keepOut + 1] = { C.tunnel.x - 8, C.tunnel.x + C.tunnel.w + 8 } end
+  if cfg.bridge then
+    local bxp = x0 + floor((x1 - x0) * cfg.bridge)
+    keepOut[#keepOut + 1] = { bxp - 8, bxp + (big and 22 or 18) }
+  end
+  for bx = x0 + 22, x1 - 80, 112 do
+    local w = big and 54 or 38
+    local blocked = false
+    for _, k in ipairs(keepOut) do if bx + w > k[1] and bx < k[2] then blocked = true end end
+    if not blocked then
+      bi = bi + 1
+      local c = C.crowdClubs[(bi - 1) % #C.crowdClubs + 1]
+      occRect(occ, Y, bx, w + 2, 3, 3 + bh + 1)
+      setc(P.fence_shadow, 0.3)
+      drect(bx + 2, 4, w, 4 + bh)
+      setc(c[1])
+      drect(bx, 3, w, 3 + bh)
+      setc(c[2])
+      drect(bx, 3, w, 4)
+      drect(bx, 2 + bh, w, 3 + bh)
+      if big then
+        PixelFont.print(bannerText[(bi - 1) % #bannerText + 1], bx + 3, min(Y(4), Y(11)), c[2], 1, false)
+      end
     end
-    setc(P.fence_shadow, 0.3)
-    drect(bx + 1, 3 + (big and 6 or 5), w, 4 + (big and 6 or 5))
+  end
+  -- name of the covered corner painted on its roof
+  if big then
+    for _, rf in ipairs(cfg.roofs or {}) do
+      local rx0 = x0 + floor((x1 - x0) * rf[1])
+      local d0 = floor(seatD * 0.60)
+      PixelFont.print("WEST TERRACE", rx0 + 8, min(Y(d0 + 6), Y(d0 + 13)), { 0.35, 0.38, 0.5 }, 1, false)
+    end
   end
 
   -- stand end walls

@@ -6,27 +6,28 @@
 --                                                  clutch, launch, acceleration, throttle lifts and overrun, a crash
 --                                                  and the restart (the other three engines are muted)
 --   luajit tools/audio/runup.lua heat  [out.wav]   a real 4-bike heat start, AI riders, all engines
---   options: --png file.png (spectrogram)  --seed n  --seconds n
+--   options: --png file.png (spectrogram)  --seed n  --seconds n  --normalise (scale the written file to peak -1 dBFS;
+--            the report above it always describes the level the game itself would output)
 --
 -- It uses only the engine group (the sfx/crowd/music groups are baked by another stream): effect cues of a heat that
 -- have no file are skipped by the loader and counted as missing.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 local Wav = require("tools.audio.lib.wav")
 local A = require("tools.audio.analysis")
-local Session = require("src.app.session")
 local Scenario = require("tools.audio.scenario")
 local Audio = require("src.audio")
 local Null = require("src.audio.backend_null")
 
 local mode = arg[1] or "solo"
 local out = arg[2] or ("/tmp/engine_" .. mode .. ".wav")
-local pngPath, seed, seconds
+local pngPath, seed, seconds, normalise
 do
   local i = 3
   while arg[i] do
     if arg[i] == "--png" then pngPath = arg[i + 1]; i = i + 1
     elseif arg[i] == "--seed" then seed = tonumber(arg[i + 1]); i = i + 1
-    elseif arg[i] == "--seconds" then seconds = tonumber(arg[i + 1]); i = i + 1 end
+    elseif arg[i] == "--seconds" then seconds = tonumber(arg[i + 1]); i = i + 1
+    elseif arg[i] == "--normalise" then normalise = true end
     i = i + 1
   end
 end
@@ -54,11 +55,10 @@ local humans = sc.humans
 local dt = 1 / 60
 local frames = math.floor((seconds or sc.seconds) * 60)
 local samples = {}
-local evs = {}
 local maxPk = 0
 local track = {} -- per frame: expected pulse rate of bike 1 (model rpm x detune / 120) and the frame's first sample index
 for frame = 1, frames do
-  evs = {}
+  local evs = {}
   for _ = 1, 2 do
     local e = sc:step()
     if e then for _, x in ipairs(e) do evs[#evs + 1] = x end end
@@ -121,6 +121,11 @@ if mode == "solo" then
   end
 end
 if maxPk > 0.999 then print("WARNING: clipping in the offline mix") end
+if normalise and pk > 0 then
+  local k = 10 ^ (-1 / 20) / pk
+  for i = 1, #samples do samples[i] = samples[i] * k end
+  print(string.format("written file normalised by %+.1f dB to peak -1 dBFS", 20 * math.log(k) / math.log(10)))
+end
 Wav.write(out, samples, 22050)
 print("wrote " .. out .. " (" .. math.floor(#samples * 2 / 1024) .. " KB)")
 if pngPath then

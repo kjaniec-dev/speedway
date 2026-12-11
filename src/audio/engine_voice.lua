@@ -43,7 +43,8 @@ function EngineVoice.new(opts)
     lastPitch = 1, lastGOn = 0, lastGOff = 0, switches = 0,
   }, EngineVoice)
   for i = 1, 3 do
-    self.sets[i] = { on = v:channel(), off = v:channel(), lowOn = 0, lowOff = 0, mul = 1, t = 0, idx = nil, inUse = false }
+    self.sets[i] = { on = v:channel(), off = v:channel(), lowOn = 0, lowOff = 0, mul = 1, t = 0, idx = nil,
+      inUse = false }
   end
   return self
 end

@@ -120,19 +120,19 @@ for c = 1, ch do for i = 1, frames do if abs(chans[c][i]) >= 0.999 then clips = 
 local win = floor(opts.window * rate)
 local cells = {}
 for st = 1, frames - win + 1, win do
-  local p, r = stats(mono, st, st + win - 1)
+  local _, r = stats(mono, st, st + win - 1)
   cells[#cells + 1] = string.format("%.0f", db(r))
 end
 print("  rms dBFS per " .. opts.window .. " s window: " .. table.concat(cells, " "))
 
 -- silence runs (20 ms blocks below -70 dB)
 local blk = floor(0.02 * rate)
-local run, longest, longestAt = 0, 0, 0
+local run, longest = 0, 0
 for st = 1, frames - blk + 1, blk do
   local _, r = stats(mono, st, st + blk - 1)
   if db(r) < -70 then
     run = run + 1
-    if run > longest then longest, longestAt = run, st end
+    if run > longest then longest = run end
   else
     run = 0
   end

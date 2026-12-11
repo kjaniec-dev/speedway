@@ -47,7 +47,10 @@ function Source:play()
   self.plays = self.plays + 1
   b.playingCount = b.playingCount + 1
   if b.playingCount > b.peakPlaying then b.peakPlaying = b.playingCount end
-  if b.record then b.log[#b.log + 1] = { t = b.clock, op = "play", path = self.path, id = self.id, vol = self.volume, pitch = self.pitch, pos = self.pos } end
+  if b.record then
+    b.log[#b.log + 1] = { t = b.clock, op = "play", path = self.path, id = self.id, vol = self.volume,
+      pitch = self.pitch, pos = self.pos }
+  end
   return true
 end
 
@@ -128,7 +131,8 @@ function Null.new(opts)
     created = 0, playingCount = 0, peakPlaying = 0, clock = 0, masterVolume = 1,
     maxPlaying = opts.maxPlaying or 64, failNext = 0, failures = 0, record = opts.record or false, log = {},
     sources = {}, byPath = {}, loads = 0, seekWorks = opts.seekWorks ~= false,
-    calls = { clone = 0, play = 0, stop = 0, pause = 0, isPlaying = 0, setVolume = 0, setPitch = 0, seek = 0, tell = 0, setPosition = 0 },
+    calls = { clone = 0, play = 0, stop = 0, pause = 0, isPlaying = 0, setVolume = 0, setPitch = 0, seek = 0, tell = 0,
+      setPosition = 0 },
     manifest = opts.manifest, root = opts.root or "assets/audio/", dataFn = opts.data, cache = {},
   }
   local byFile
@@ -228,7 +232,13 @@ function Null.new(opts)
       elseif s.playing then
         s.pos = s.pos + dt * s.pitch
         if s.pos >= s.duration then
-          if s.looping then s.pos = s.pos % s.duration else s.playing = false; b.playingCount = b.playingCount - 1; s.pos = 0 end
+          if s.looping then
+            s.pos = s.pos % s.duration
+          else
+            s.playing = false
+            b.playingCount = b.playingCount - 1
+            s.pos = 0
+          end
         end
       end
     end

@@ -84,8 +84,8 @@ function Voices:release(slot, stop)
   local c = self.nCue[slot.cueId]
   if c then c.active = c.active - 1 end
   if stop then
-    self:safe(slot.src.stop, slot.src)
-    slot.needsStop = false
+    local _, ok = self:safe(slot.src.stop, slot.src)
+    slot.needsStop = not ok -- a stop that failed (or fell into a back-off) is retried by update()
   else
     slot.needsStop = true
   end
@@ -284,7 +284,12 @@ function Voices:update(dt, busGain)
   local all = self.all
   for i = 1, #all do
     local s = all[i]
-    if s.active then
+    if not s.active then
+      if s.needsStop and self.now >= self.mutedUntil then
+        local _, ok3 = self:safe(s.src.stop, s.src)
+        if ok3 then s.needsStop = false end
+      end
+    else
       if s.fade > 0 then
         s.gain = s.gain - s.fade * dt
         s.dirty = true

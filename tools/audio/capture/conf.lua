@@ -1,3 +1,4 @@
+-- luacheck: globals love
 -- LÖVE configuration of the audio capture game (copied next to main.lua by run.sh): no window, no graphics.
 function love.conf(t)
   t.identity = "speedway-audiocapture"

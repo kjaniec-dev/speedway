@@ -128,10 +128,10 @@ function EngineModel.update(m, dt, inp)
   end
 
   -- rpm target ---------------------------------------------------------------------------------------------
-  local speed, thr = inp.speed or 0, inp.throttle or 0
+  local speed, thr = inp.speed or 0, clamp(inp.throttle or 0, 0, 1)
   local target
   local spinNow = 0
-  local limiter = false
+  local limiter
   if inp.clutch then
     target = P.idle + (P.limit - P.idle) * clamp(inp.revs or 0, 0, 1)
     limiter = (inp.revs or 0) >= 0.97

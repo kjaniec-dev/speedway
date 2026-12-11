@@ -30,7 +30,8 @@ function Loader.load(opts)
       local cue = Catalog.byId[f.cue] or "engine_loop"
       local dur = e.frames / e.rate
       local kind = "static"
-      if cue ~= "engine_loop" and cue.group == "music" and config.stream_music ~= false and dur > (config.stream_seconds or 12) then
+      local streamAbove = config.stream_seconds or 12
+      if cue ~= "engine_loop" and cue.group == "music" and config.stream_music ~= false and dur > streamAbove then
         kind = "stream"
       end
       local n = kind == "stream" and 1 or poolSize(cue, config)
@@ -72,7 +73,7 @@ function Loader.load(opts)
   local E = Catalog.ENGINE
   for _, ch in ipairs(E.characters) do
     local list = {}
-    for i, anchor in ipairs(E.anchors) do
+    for _, anchor in ipairs(E.anchors) do
       local on, off = bank.files[Catalog.engineId(ch, anchor, "on")], bank.files[Catalog.engineId(ch, anchor, "off")]
       if on and off then
         local pulses = on.meta and on.meta.pulses or floor(on.duration * anchor / 120 + 0.5)

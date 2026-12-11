@@ -31,8 +31,6 @@ local Cues = require("src.audio.cues")
 local Audio = {}
 Audio.__index = Audio
 
-local max, min = math.max, math.min
-
 -- Slot -> engine character and fixed detune (four riders stay tellable apart besides their own rpm).
 Audio.RIDERS = {
   { character = "tight", detune = 0.96 },
@@ -60,7 +58,8 @@ function Audio.new(opts)
     masterApplied = -1,
   }, Audio)
   self.mix = Mix.new{ config = config, settings = opts.settings }
-  self.voices = Voices.new{ backend = opts.backend, cap = config.max_sources or 32, watchdog = config.watchdog_period or 0.5 }
+  self.voices = Voices.new{ backend = opts.backend, cap = config.max_sources or 32,
+    watchdog = config.watchdog_period or 0.5 }
   self.bank = Loader.load{ backend = opts.backend, manifest = opts.manifest, root = opts.root, config = config }
   self.voices:register(self.bank)
   self.voices.busGain = self.mix.busGain
@@ -84,8 +83,9 @@ function Audio.new(opts)
   end
 
   self.state = { riders = {}, order = {}, humans = {} } -- handed to crowd / music
-  self.crowd = tryNew("src.audio.crowd", { rng = Prng.new((opts.seed or 1) * 977 + 3), config = config, bank = self.bank })
-  self.music = tryNew("src.audio.music", { rng = Prng.new((opts.seed or 1) * 977 + 7), config = config, bank = self.bank })
+  local seed = opts.seed or 1
+  self.crowd = tryNew("src.audio.crowd", { rng = Prng.new(seed * 977 + 3), config = config, bank = self.bank })
+  self.music = tryNew("src.audio.music", { rng = Prng.new(seed * 977 + 7), config = config, bank = self.bank })
 
   self:applyMaster(true)
   return self
@@ -116,13 +116,6 @@ local function layer(self, ch, fileId, g, pitch, pan, prio)
   elseif ch:isOpen() then
     if g < 0.012 then ch:close(0.08) else ch:set(g, pitch, pan) end
   end
-end
-
-local function closeLayers(self)
-  for _, r in ipairs(self.riders) do
-    for _, ch in pairs(r.layers) do ch:close() end
-  end
-  for _, ch in pairs(self.hookCh) do ch:close() end
 end
 
 -- One-shot cue by catalogue id with the ducking the catalogue asks for.
@@ -205,7 +198,8 @@ local function updateEngines(self, dt, snap, ctx, activeHeat)
     local inp, m = r.inp, r.model
     if sr then
       inp.speed, inp.throttle, inp.revs, inp.clutch = sr.speed, sr.throttle, sr.revs, sr.clutch
-      inp.launching, inp.spin, inp.gripUse, inp.alphaR, inp.sliding = sr.launching, sr.spin, sr.gripUse, sr.alphaR, sr.sliding
+      inp.launching, inp.spin, inp.gripUse = sr.launching, sr.spin, sr.gripUse
+      inp.alphaR, inp.sliding = sr.alphaR, sr.sliding
       inp.fallen, inp.out, inp.finished, inp.finishT = sr.fallen, sr.out, sr.finished, sr.finishT
       inp.stopped = snap.phase == "stopped" or snap.phase == "done"
     else

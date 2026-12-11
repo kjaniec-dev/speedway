@@ -135,7 +135,8 @@ end
 function A.seam(x, rate)
   local n = #x
   local diffs = {}
-  for i = 2, n do diffs[#diffs + 1] = abs(x[i] - x[i - 1]) end
+  local sub = n > 8000 and 4 or 1 -- the 99th percentile of the steps is estimated from every 4th step (sorting is the cost)
+  for i = 2, n, sub do diffs[#diffs + 1] = abs(x[i] - x[i - 1]) end
   table.sort(diffs)
   local p99 = diffs[max(1, floor(#diffs * 0.99))]
   local step = abs(x[1] - x[n])

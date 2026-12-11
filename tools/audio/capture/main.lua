@@ -1,3 +1,4 @@
+-- luacheck: globals love
 -- Real-game audio capture: a tiny self-contained LÖVE game (run.sh copies the repo's src, config, tracks, tools/audio
 -- and assets/audio next to this file) that drives the REAL audio layer (src/audio with the real backend_love) from a
 -- real Session. OpenAL Soft's wave driver (ALSOFT_CONF, set by run.sh) records exactly what the game plays; analyse.lua

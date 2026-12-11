@@ -34,8 +34,10 @@ function Cues.new(opts)
   }, Cues)
   for i = 1, 32 do self.out.shots[i] = { cue = "", gain = 1, pitch = 1, pan = 0, prioBoost = 0 } end
   for i = 1, 4 do
-    self.out.layers[i] = { slide = 0, slideP = 1, gravel = 0, gravelP = 1, scrape = 0, scrapeP = 1, pan = 0, human = false }
-    self.rl[i] = { slide = 0, gravel = 0, scrape = 0, roostT = -9, fenceT = -9, prevClutch = nil, prevRevs = 0, prevFinished = false }
+    self.out.layers[i] = { slide = 0, slideP = 1, gravel = 0, gravelP = 1, scrape = 0, scrapeP = 1, pan = 0,
+      human = false }
+    self.rl[i] = { slide = 0, gravel = 0, scrape = 0, roostT = -9, fenceT = -9, prevClutch = nil, prevRevs = 0,
+      prevFinished = false }
   end
   self.pairT = {}
   return self
@@ -202,7 +204,8 @@ function Cues:update(dt, snap, events)
         local r = snap.riders[ev.rider]
         local pan = r and r.pan or 0
         local boost = (r and r.human) and 1 or 0
-        shot(self, ev.serious and "crash_heavy" or "crash_light", ev.serious and 1 or 0.85, vary(self, 0.04), pan, boost)
+        shot(self, ev.serious and "crash_heavy" or "crash_light", ev.serious and 1 or 0.85, vary(self, 0.04), pan,
+          boost)
         shot(self, "stall", 0.55, vary(self, 0.05), pan, 0)
       elseif kind == "recover" then
         local r = snap.riders[ev.rider]

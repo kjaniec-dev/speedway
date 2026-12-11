@@ -10,7 +10,7 @@ local Space = require("tools.audio.synth.sfxlib")
 
 local R = {}
 local SR = V.SR
-local floor, exp, max, min = math.floor, math.exp, math.max, math.min
+local floor, exp, max = math.floor, math.exp, math.max
 
 local function buf(n)
   local b = {}

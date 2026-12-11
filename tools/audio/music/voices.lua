@@ -5,7 +5,7 @@
 local V = { SR = 44100 }
 local SR = V.SR
 
-local sin, exp, floor, pi, tan, abs, min, max = math.sin, math.exp, math.floor, math.pi, math.tan, math.abs, math.min, math.max
+local sin, exp, floor, pi, tan, min, max = math.sin, math.exp, math.floor, math.pi, math.tan, math.min, math.max
 local TAU = 2 * pi
 
 local function tanhf(x) -- rational tanh, exact at the clip points

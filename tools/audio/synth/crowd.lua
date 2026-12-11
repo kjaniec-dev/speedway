@@ -245,10 +245,10 @@ end
 
 B.crowd_swell = function(rng)
   local sec = 2.9
-  local out = reaction(rng, sec, { n = 48, t0hi = 1.6, durLo = 1.0, durHi = 1.8, pitch = 0.96, bend = 0.22, voiced = 0.6,
+  local out = reaction(rng, sec, { n = 48, t0hi = 1.4, durLo = 1.0, durHi = 1.8, pitch = 0.96, bend = 0.22, voiced = 0.6,
     att = 0.5, rel = 0.3, vowelsA = { V.o, V.ae, V.u }, vowelsB = { V.a, V.a, V.e }, wash = 1.0,
-    envelope = function(t) return t < 2.7 and (t / 2.7) ^ 2 or math.max(0, 1 - (t - 2.7) / 0.6) end })
-  return out, { peak = -6, fadeOut = 0.2, len = 2.8 }
+    envelope = function(t) return t < 2.3 and (t / 2.3) ^ 2 or math.max(0, 1 - (t - 2.3) / 0.55) end })
+  return out, { peak = -6, fadeOut = 0.05, len = 2.8 }
 end
 
 -- Applause: dense cloud of tiny noise claps, with a few whoops, looped.

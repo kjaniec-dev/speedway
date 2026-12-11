@@ -1,7 +1,8 @@
 # G2-B review package
 
-Branch `g2-visuals`, Draft PR #2. **Not merged. G3 not started. Native macOS acceptance has not been done** (it is the owner's
-step; the checklist is at the end of this page).
+Branch `g2-visuals`, Draft PR #2. **Not merged. G3 not started.** Native macOS acceptance was given by the owner on
+2026-12-11 for runtime HEAD `e80416a` (A1 to A4 PASS): see [../G2-ACCEPTANCE.md](../G2-ACCEPTANCE.md), which also holds the final
+limitations and the deterministic comparison with G1. The checklist at the end of this page is kept as the record of what was run.
 
 ## What changed since G2-A
 
@@ -16,8 +17,11 @@ step; the checklist is at the end of this page).
 | Scaling | Sharp-bilinear presentation shader; whole-number or fit scale (F9, `--scale=fit`), unit-tested maths | README |
 | Tools | `tools/capture.sh` (shot, seq, gif), `tools/perf.lua`, `tools/web/browser-smoke.js`, `tools/art/headings_eval.lua` | |
 
-G1 gameplay, physics, AI, rules and input are untouched (the frozen contracts, deterministic baselines and 12-heat /
-competition simulations are unchanged: Arcade 57.1 s and Simulation 63.2 s average heat time, as in G1 and G2-A).
+G1 gameplay, physics, AI, rules and input are untouched (the frozen contracts, deterministic baselines and the AI heat /
+competition simulations are bit-for-bit identical to G1: `src/sim`, `src/ai`, `src/app`, `src/comp`, `src/core`, `src/input`,
+`config/` and `tracks/` are byte-identical to main). The 12-heat gate in `make check` reports Arcade 57.1 s and Simulation
+63.2 s; the same code reports 63.5 / 63.6 s over 100 / 40 heats, so these are sample sizes, not a change
+(see [../G2-ACCEPTANCE.md](../G2-ACCEPTANCE.md) section 2).
 
 ## Screenshots (in-engine, Xvfb software GL; `docs/g2b/final/`)
 
@@ -73,12 +77,15 @@ before the PR is handed over.
 
 ## Known limitations (honest list)
 
-- Software-GL measurements only; no real GPU, no native macOS, no real audio / controllers in the browser.
+- Software-GL measurements only. **No numerical native (macOS) performance result is claimed**: the owner judged smoothness by eye.
+- Browser feasibility is verified (boots, plays, shaders compile), but **a stable 60 FPS on real browser hardware is not established**
+  (software GL, 34 to 60 FPS depending on sandbox load).
+- **Physical controller acceptance is open** (keyboard and the scripted/router tests only); no real audio in the browser.
 - Four riders stacked on the grid are still a busy cluster; tags fall back to markers there.
 - At 512x384 the stands are shallow (about 31 px), so boards and entrance text are dropped.
 - Crowd animation is subtle at 1x (people are a few pixels); the wave and flags are the visible part.
-- The practice mode (`--practice`) has no animated stadium layer or lighting.
-- HUD infield zones assume the Classic oval; other tracks (G4) need `zones()` adapted.
+- Practice mode (`--practice`): visual parity with the race view (animated stadium layer, lighting) remains an open polish item.
+- Classic-specific HUD layout: the infield zones assume the Classic oval; adapting `zones()` for other tracks belongs to G4.
 - All human badges are gold; they are told apart by the text `P1`..`P4`.
 
 ## Native macOS acceptance checklist (owner)
@@ -97,4 +104,4 @@ Run `love .` from the repository on your Mac (LÖVE 11.5). Mark each line pass /
 10. Frame rate feels steady at 60 on your machine; note the machine and macOS version.
 11. Optional: two or more humans (`--humans=4`): `P1`..`P4` badges and tags are distinguishable.
 
-Record the result in `docs/G2-PLAN.md`; nothing here is claimed as accepted until you do.
+Result: recorded in [../G2-ACCEPTANCE.md](../G2-ACCEPTANCE.md).

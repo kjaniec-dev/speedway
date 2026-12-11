@@ -1,0 +1,31 @@
+--- in-process bench (cold first build, warm look toggles)
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[bench] renderer: OpenGL | 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 | Mesa | llvmpipe (LLVM 22.1.2, 128 bits)
+[bench] 640x512: Game.new / setResolution total 1285 ms (includes track build, post shader, stadium); art.buildMs=809 (day)
+[bench] 640x512 rebuild after look toggle (Game:rebuildCanvases, ms): night 753, day 612, night 647, day 612
+[bench] 512x384: Game.new / setResolution total 1223 ms (includes track build, post shader, stadium); art.buildMs=783 (day)
+[bench] 512x384 rebuild after look toggle (Game:rebuildCanvases, ms): night 988, day 925, night 777, day 813
+--- the game's own dev log line, one launch per look and resolution (cold start each time)
+stadium (640x512, day): built in 657 ms, 24 animated items
+stadium (640x512, day): built in 414 ms, 24 animated items
+stadium (640x512, day): built in 381 ms, 24 animated items
+stadium (640x512, night): built in 553 ms, 44 animated items
+stadium (640x512, night): built in 843 ms, 44 animated items
+stadium (640x512, night): built in 465 ms, 44 animated items
+stadium (512x384, day): built in 579 ms, 15 animated items
+stadium (512x384, day): built in 441 ms, 15 animated items
+stadium (512x384, day): built in 464 ms, 15 animated items
+stadium (512x384, night): built in 707 ms, 27 animated items
+stadium (512x384, night): built in 705 ms, 27 animated items
+stadium (512x384, night): built in 660 ms, 27 animated items
+
+real	0m35.314s
+user	0m30.546s
+sys	0m6.920s

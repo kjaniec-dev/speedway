@@ -1,0 +1,194 @@
+[
+ {
+  "label": "reload same context",
+  "run1": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=0.845 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=2.655",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 LOAD static x6 ms=3.8",
+   "[spike] T=0.00 LOAD music static (30 s) ms=8.1",
+   "[spike] T=2.02 hb phase=load_play fps=57 avgdt=18.2ms maxdt=99.9ms n>25ms=4 n>50ms=3 audio_update_ms avg=0.097 max=3.045 pool=1 playing=1 active=1",
+   "[spike] T=4.00 hb phase=load_play fps=60 avgdt=17.0ms maxdt=44.1ms n>25ms=4 n>50ms=0 audio_update_ms avg=0.136 max=2.815 pool=1 playing=1 active=1",
+   "[spike] T=6.04 hb phase=load_play fps=60 avgdt=17.8ms maxdt=70.2ms n>25ms=4 n>50ms=3 audio_update_ms avg=0.151 max=2.885 pool=1 playing=1 active=1",
+   "[spike] T=8.00 hb phase=gesture_mark fps=49 avgdt=18.5ms maxdt=124.1ms n>25ms=8 n>50ms=3 audio_update_ms avg=0.205 max=5.760 pool=1 playing=1 active=1"
+  ],
+  "run1_firstHeartbeatMs": 5630,
+  "run1_errors": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "fsExport": {
+   "FS": "object",
+   "syncfs": "function",
+   "keys": [
+    "FS_createFolder",
+    "FS_createPath",
+    "FS_createDataFile",
+    "FS_createPreloadedFile",
+    "FS_createLazyFile",
+    "FS_createLink",
+    "FS_createDevice",
+    "FS_unlink",
+    "FS"
+   ]
+  },
+  "idbDatabases": [
+   "/home/web_user/love",
+   "EM_PRELOAD_CACHE"
+  ],
+  "syncfsMs": {
+   "ms": 3.375,
+   "err": null
+  },
+  "afterReload": [
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=true",
+   "[spike] T=0.00 PERSIST read ok=true bytes=2076 err=2076 head=speedway-persist-1797030501|xx",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=0.320 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=3.155",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true"
+  ]
+ },
+ {
+  "label": "restart after close with beforeunload",
+  "run1": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=3.600 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=7.655",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 LOAD static x6 ms=8.4",
+   "[spike] T=0.00 LOAD music static (30 s) ms=99.1",
+   "[spike] T=2.02 hb phase=load_play fps=60 avgdt=17.2ms maxdt=92.7ms n>25ms=2 n>50ms=1 audio_update_ms avg=0.079 max=1.605 pool=1 playing=1 active=1",
+   "[spike] T=4.00 hb phase=load_play fps=60 avgdt=16.7ms maxdt=21.6ms n>25ms=0 n>50ms=0 audio_update_ms avg=0.121 max=3.750 pool=1 playing=1 active=1",
+   "[spike] T=6.02 hb phase=load_play fps=60 avgdt=17.1ms maxdt=70.2ms n>25ms=1 n>50ms=1 audio_update_ms avg=0.146 max=3.890 pool=1 playing=1 active=1",
+   "[spike] T=8.02 hb phase=gesture_mark fps=60 avgdt=16.7ms maxdt=20.8ms n>25ms=0 n>50ms=0 audio_update_ms avg=0.169 max=3.065 pool=1 playing=1 active=1"
+  ],
+  "run1_firstHeartbeatMs": 4976,
+  "run1_errors": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "fsExport": {
+   "FS": "object",
+   "syncfs": "function",
+   "keys": [
+    "FS_createFolder",
+    "FS_createPath",
+    "FS_createDataFile",
+    "FS_createPreloadedFile",
+    "FS_createLazyFile",
+    "FS_createLink",
+    "FS_createDevice",
+    "FS_unlink",
+    "FS"
+   ]
+  },
+  "idbDatabases": [
+   "/home/web_user/love",
+   "EM_PRELOAD_CACHE"
+  ],
+  "syncfsMs": {
+   "ms": 5.590000003576279,
+   "err": null
+  },
+  "run2": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=true",
+   "[spike] T=0.00 PERSIST read ok=true bytes=2076 err=2076 head=speedway-persist-1797030524|xx",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=2.220 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=4.685",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true"
+  ],
+  "run2_heartbeats": 3
+ },
+ {
+  "label": "restart after close WITHOUT beforeunload",
+  "run1": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=1.445 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=5.705",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 LOAD static x6 ms=8.8",
+   "[spike] T=0.00 LOAD music static (30 s) ms=70.1",
+   "[spike] T=2.00 hb phase=load_play fps=60 avgdt=17.9ms maxdt=124.8ms n>25ms=2 n>50ms=2 audio_update_ms avg=0.097 max=2.270 pool=1 playing=1 active=1",
+   "[spike] T=4.00 hb phase=load_play fps=60 avgdt=16.7ms maxdt=38.2ms n>25ms=1 n>50ms=0 audio_update_ms avg=0.081 max=0.535 pool=1 playing=1 active=1",
+   "[spike] T=6.02 hb phase=load_play fps=60 avgdt=16.7ms maxdt=26.4ms n>25ms=1 n>50ms=0 audio_update_ms avg=0.150 max=4.855 pool=1 playing=1 active=1"
+  ],
+  "run1_firstHeartbeatMs": 6218,
+  "run1_errors": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "fsExport": {
+   "FS": "object",
+   "syncfs": "function",
+   "keys": [
+    "FS_createFolder",
+    "FS_createPath",
+    "FS_createDataFile",
+    "FS_createPreloadedFile",
+    "FS_createLazyFile",
+    "FS_createLink",
+    "FS_createDevice",
+    "FS_unlink",
+    "FS"
+   ]
+  },
+  "idbDatabases": [
+   "/home/web_user/love",
+   "EM_PRELOAD_CACHE"
+  ],
+  "syncfsMs": {
+   "ms": 13.995000004768372,
+   "err": null
+  },
+  "run2": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=true",
+   "[spike] T=0.00 PERSIST read ok=true bytes=2076 err=2076 head=speedway-persist-1797030550|xx",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=1.305 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=3.450",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true"
+  ],
+  "run2_heartbeats": 3
+ },
+ {
+  "label": "storage denied (indexedDB.open throws)",
+  "run1": [
+   "[spike] T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false",
+   "[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=0.870 err=nil",
+   "[spike] T=0.00 PERSIST write100x1KB ms_total=2.740",
+   "[spike] T=0.00 PERSIST immediate_readback ok=true",
+   "[spike] T=0.00 LOAD static x6 ms=6.7",
+   "[spike] T=0.00 LOAD music static (30 s) ms=9.7",
+   "[spike] T=2.00 hb phase=load_play fps=60 avgdt=17.4ms maxdt=75.3ms n>25ms=2 n>50ms=2 audio_update_ms avg=0.087 max=1.130 pool=1 playing=1 active=1",
+   "[spike] T=4.00 hb phase=load_play fps=60 avgdt=16.7ms maxdt=22.1ms n>25ms=0 n>50ms=0 audio_update_ms avg=0.186 max=5.020 pool=1 playing=1 active=1",
+   "[spike] T=6.00 hb phase=load_play fps=60 avgdt=16.7ms maxdt=26.0ms n>25ms=1 n>50ms=0 audio_update_ms avg=0.176 max=2.825 pool=1 playing=1 active=1",
+   "[spike] T=8.00 hb phase=gesture_mark fps=58 avgdt=17.0ms maxdt=51.4ms n>25ms=2 n>50ms=1 audio_update_ms avg=0.180 max=3.440 pool=1 playing=1 active=1",
+   "[spike] T=10.00 hb phase=gesture_mark fps=57 avgdt=17.1ms maxdt=80.9ms n>25ms=2 n>50ms=1 audio_update_ms avg=0.139 max=0.885 pool=1 playing=1 active=1"
+  ],
+  "run1_firstHeartbeatMs": 5306,
+  "run1_errors": [
+   "SecurityError: denied by spike",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "SecurityError: denied by spike",
+   "falling back to default preload behavior"
+  ],
+  "fsExport": {
+   "FS": "object",
+   "syncfs": "function",
+   "keys": [
+    "FS_createFolder",
+    "FS_createPath",
+    "FS_createDataFile",
+    "FS_createPreloadedFile",
+    "FS_createLazyFile",
+    "FS_createLink",
+    "FS_createDevice",
+    "FS_unlink",
+    "FS"
+   ]
+  },
+  "idbDatabases": "n/a",
+  "syncfsMs": {
+   "ms": 0.5249999761581421,
+   "err": "SecurityError: denied by spike"
+  }
+ }
+]

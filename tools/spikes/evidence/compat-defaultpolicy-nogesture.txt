@@ -1,0 +1,70 @@
+# audio-spike web gesture=none autoplayFlag=false chrome=/opt/sbx-dev/browsers/chromium-1255/chrome-linux-arm64/chrome
+contexts: #0 AudioContext sr=44100 baseLatency=0.01
+  ctx#0 created +1813ms states: suspended@+1813ms
+resume() calls: 0
+harness gesture (none) at +10439ms
+navigator.userActivation.hasBeenActive first true at never; ctx states in the page poll (250 ms):   suspended
+API/UPDATE/LOAD errors: 0
+console errors: 1
+  Failed to load resource: the server responded with a status of 404 (Not Found)
+
+phase table (window = phase start+0.35 s .. end-0.1 s; blocks from the tap; step = max |x[n]-x[n-1]| on L; zr = longest zero run in samples):
+phase           dur  blocks(exp) maxGap  peakL  peakR  rmsL(dB) rmsR(dB)  step   zr  clk(ival s) | hb fps(min/avg) maxdt
+load_play        8.0    0(163)     0ms  0.000  0.000    -inf    -inf  0.000     0    0(-) | 57/58 77ms
+gesture_mark     5.0    0( 98)     0ms  0.000  0.000    -inf    -inf  0.000     0    0(-) | 60/60 35ms
+four_loops       6.0    0(120)     0ms  0.000  0.000    -inf    -inf  0.000     0    0(-) | 60/60 28ms
+seekE_probe      5.0    0( 98)     0ms  0.000  0.000    -inf    -inf  0.000     0    0(-) | 60/60 22ms
+
+same-phase crossfade (sine, rmsL per 2048-block during the 1 s fade; ideal constant 0.212 = -13.5 dB):
+
+spike log (non-heartbeat):
+  T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false
+  T=0.00 PERSIST write ok=true bytes=2076 ms=0.985 err=nil
+  T=0.00 PERSIST write100x1KB ms_total=6.580
+  T=0.00 PERSIST immediate_readback ok=true
+  T=0.00 args:  danger=nil
+  T=0.00 LOAD static x6 ms=3.4
+  T=0.00 LOAD music static (30 s) ms=7.8
+  T=0.00 love 11.5.0.Mysterious Mysteries
+  T=0.00 first source isPlaying right after play (called in love.load)=true
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 VISIBLE false
+  T=0.00 FOCUS false
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=1.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=2.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=3.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=4.02 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=5.02 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=6.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=7.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=8.02 GESTURE_MARK harness gesture now
+  T=8.02 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=9.04 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=10.03 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=11.04 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=12.03 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=13.02 playing=4 of 4
+  T=13.02 TELL four_loops src1 tell=0.0000 isPlaying=true
+  T=14.03 playing=4 of 4
+  T=14.03 TELL four_loops src1 tell=0.0000 isPlaying=true
+  T=15.03 playing=4 of 4
+  T=15.03 TELL four_loops src1 tell=0.0000 isPlaying=true
+  T=16.04 playing=4 of 4
+  T=16.04 TELL four_loops src1 tell=0.0000 isPlaying=true
+  T=17.03 playing=4 of 4
+  T=17.03 TELL four_loops src1 tell=0.0000 isPlaying=true
+  T=18.04 playing=4 of 4
+  T=18.04 TELL four_loops src1 tell=0.0000 isPlaying=true
+  T=19.04 seekE duration=0.8000 active=5
+  T=19.55 SEEK seekE before/clone-of-playing asked=0.0000 immediately a=0.0000 b=0.0000
+  T=19.65 SEEK seekE before/clone-of-playing +100ms a=0.0000 b=0.0000 phase_diff_ms=0.0
+  T=20.35 SEEK seekE before/clone-of-base asked=0.0000 immediately a=0.0000 b=0.0000
+  T=20.47 SEEK seekE before/clone-of-base +100ms a=0.0000 b=0.0000 phase_diff_ms=0.0
+  T=21.17 SEEK seekE after/clone-of-playing asked=0.0000 immediately a=0.0000 b=0.0000
+  T=21.28 SEEK seekE after/clone-of-playing +100ms a=0.0000 b=0.0000 phase_diff_ms=0.0
+
+heartbeats=10 fps min/avg/max = 57/59.4/60, worst maxdt 77 ms, frames>25ms total 5, frames>50ms total 3

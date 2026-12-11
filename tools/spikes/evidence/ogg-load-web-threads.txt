@@ -1,0 +1,82 @@
+# audio-spike web-threads gesture=key autoplayFlag=false chrome=/opt/sbx-dev/browsers/chromium-1255/chrome-linux-arm64/chrome
+contexts: #0 AudioContext sr=44100 baseLatency=0.01
+  ctx#0 created +1919ms states: suspended@+1919ms -> running@+10558ms
+resume() calls: 1
+  +10546ms ctx0 before=suspended userActivation.isActive=true hasBeenActive=true -> running resolved +12ms
+harness gesture (key) at +10542ms
+navigator.userActivation.hasBeenActive first true at +10750ms; ctx states in the page poll (250 ms):   suspended  running
+API/UPDATE/LOAD errors: 0
+console errors: 0
+
+phase table (window = phase start+0.35 s .. end-0.1 s; blocks from the tap; step = max |x[n]-x[n-1]| on L; zr = longest zero run in samples):
+phase           dur  blocks(exp) maxGap  peakL  peakR  rmsL(dB) rmsR(dB)  step   zr  big(blk/smp) | hb fps(min/avg) maxdt
+load_play        8.0    0(163)     0ms  0.000  0.000    -inf    -inf  0.000     0    0/     0 | 60/60 83ms
+gesture_mark     5.0   95( 98)    92ms  0.205  0.228   -30.1   -29.3  0.027   239    0/     0 | 53/57 77ms
+four_loops       6.0  117(120)   120ms  0.557  0.643   -21.2   -20.0  0.210    32   56/   824 | 55/58 89ms
+stop_all         2.0   33( 33)    69ms  0.000  0.000    -inf    -inf  0.000 81408    0/     0 | 60/60 23ms
+sine_steady      4.0   75( 77)   106ms  0.212  0.212   -16.5   -16.5  0.331     1    1/     1 | 57/59 88ms
+sine_pitch       4.0   74( 77)   120ms  0.212  0.212   -16.5   -16.5  0.235     1    2/     2 | 56/58 77ms
+sine_volume      4.0   73( 77)   152ms  0.212  0.212   -20.3   -20.3  0.042   904    0/     0 | 55/56 109ms
+sine_stop        1.0   12( 12)    65ms  0.000  0.000    -inf    -inf  0.000 39424    0/     0 | 60/60 34ms
+ogg_music        5.0   91( 98)   149ms  0.274  0.274   -27.9   -27.9  0.098 38016    2/     2 | 57/58 91ms
+bulk_pause       4.0   76( 76)    57ms  0.277  0.277   -25.1   -25.1  0.055    89    0/     0 | 60/60 31ms
+bulk_individual  3.0   55( 55)    53ms  0.000  0.000    -inf    -inf  0.000 127616    0/     0 | 60/60 35ms
+danger           5.0   66( 98)    54ms  0.000  0.000    -inf    -inf  0.000 281216    0/     0 | 58/58 60ms
+
+same-phase crossfade (sine, rmsL per 2048-block during the 1 s fade; ideal constant 0.212 = -13.5 dB):
+
+spike log (non-heartbeat):
+  T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false
+  T=0.00 PERSIST write ok=true bytes=2076 ms=2.035 err=nil
+  T=0.00 PERSIST write100x1KB ms_total=4.970
+  T=0.00 PERSIST immediate_readback ok=true
+  T=0.00 args: --skip=ramp24,ramp32,ramp64,seekE_probe,seekE_stats,seekL_probe,seekL_stats,xfade,xfade_stop,pan_left,pan_center,pan_right,pan_hard_right,pan_wide_left,pan_sweep,pan_stop,pause_resume,pause_stop,oneshots_music danger=nil
+  T=0.00 LOAD static x6 ms=9.5
+  T=0.00 LOAD music static (30 s) ms=12.7
+  T=0.00 LOAD music.ogg static (decode 30 s Vorbis) ok=true ms=22.6 
+  T=0.00 LOAD music.ogg stream ok=true ms=1.2 
+  T=0.00 love 11.5.0.Mysterious Mysteries
+  T=0.00 first source isPlaying right after play (called in love.load)=true
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 VISIBLE false
+  T=0.00 FOCUS false
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=1.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=2.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=3.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=4.02 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=5.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=6.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=7.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=8.01 GESTURE_MARK harness gesture now
+  T=8.01 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=8.41 KEYPRESSED a
+  T=9.03 TELL around_gesture src1 tell=0.6470 isPlaying=true
+  T=10.03 TELL around_gesture src1 tell=0.2458 isPlaying=true
+  T=11.07 TELL around_gesture src1 tell=0.5509 isPlaying=true
+  T=12.02 TELL around_gesture src1 tell=0.2801 isPlaying=true
+  T=13.01 playing=4 of 4
+  T=13.01 TELL four_loops src1 tell=0.6138 isPlaying=true
+  T=14.03 playing=4 of 4
+  T=14.03 TELL four_loops src1 tell=0.7507 isPlaying=true
+  T=15.03 playing=4 of 4
+  T=15.03 TELL four_loops src1 tell=0.4471 isPlaying=true
+  T=16.02 playing=4 of 4
+  T=16.02 TELL four_loops src1 tell=0.1044 isPlaying=true
+  T=17.02 playing=4 of 4
+  T=17.02 TELL four_loops src1 tell=0.4365 isPlaying=true
+  T=18.03 playing=4 of 4
+  T=18.03 TELL four_loops src1 tell=0.2958 isPlaying=true
+  T=19.03 stopped all; isPlaying=0 active=0
+  T=34.10 OGG playing=true duration=29.54
+  T=38.10 OGG stopped
+  T=40.10 BULK before love.audio.pause(): playing=3 active=3
+  T=40.10 BULK love.audio.pause() ok=true returned=table#3
+  T=41.11 BULK after love.audio.pause(): playing=3 active=3 tell(last)=0.400
+  T=43.10 BULK Source:stop() on each: playing=0 active=0
+  T=46.11 DANGER skipped (run with --danger=playlist|playtable|pauselist|stoplist|pauseall|stopall)
+
+heartbeats=24 fps min/avg/max = 53/58.5/60, worst maxdt 109 ms, frames>25ms total 57, frames>50ms total 18

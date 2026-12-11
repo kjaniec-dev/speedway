@@ -1,0 +1,176 @@
+[spike] T=0.00 PERSIST save_dir=/home/agent/.local/share/love/speedway-audiospike identity=speedway-audiospike existed=false
+[spike] T=0.00 PERSIST write ok=true bytes=2076 ms=2.914 err=nil
+[spike] T=0.00 PERSIST write100x1KB ms_total=236.227
+[spike] T=0.00 PERSIST immediate_readback ok=true
+[spike] T=0.00 args: --quit danger=nil
+[spike] T=0.00 LOAD static x6 ms=369.1
+[spike] T=0.00 LOAD music static (30 s) ms=1.8
+[spike] T=0.00 love 11.5.0.Mysterious Mysteries
+[spike] T=0.00 PHASE load_play start
+[spike] T=0.00 first source isPlaying right after play (called in love.load)=true
+[spike] T=0.00 VISIBLE true
+[spike] T=0.00 FOCUS true
+[spike] T=0.00 TELL before_gesture src1 tell=0.0000 isPlaying=true
+[spike] T=1.01 TELL before_gesture src1 tell=0.3552 isPlaying=true
+[spike] T=2.00 TELL before_gesture src1 tell=0.4213 isPlaying=true
+[spike] T=3.03 TELL before_gesture src1 tell=0.6088 isPlaying=true
+[spike] T=4.00 TELL before_gesture src1 tell=0.1186 isPlaying=true
+[spike] T=5.02 TELL before_gesture src1 tell=0.2621 isPlaying=true
+[spike] T=6.01 TELL before_gesture src1 tell=0.3642 isPlaying=true
+[spike] T=7.01 TELL before_gesture src1 tell=0.7349 isPlaying=true
+[spike] T=8.00 PHASE gesture_mark start
+[spike] T=8.00 GESTURE_MARK harness gesture now
+[spike] T=8.00 TELL around_gesture src1 tell=0.0818 isPlaying=true
+[spike] T=9.01 TELL around_gesture src1 tell=0.1656 isPlaying=true
+[spike] T=10.06 TELL around_gesture src1 tell=0.5726 isPlaying=true
+[spike] T=11.00 TELL around_gesture src1 tell=0.7105 isPlaying=true
+[spike] T=12.00 TELL around_gesture src1 tell=0.7603 isPlaying=true
+[spike] T=13.00 PHASE four_loops start
+[spike] T=13.00 playing=4 of 4
+[spike] T=13.00 TELL four_loops src1 tell=0.2790 isPlaying=true
+[spike] T=14.00 playing=4 of 4
+[spike] T=14.00 TELL four_loops src1 tell=0.5299 isPlaying=true
+[spike] T=15.03 playing=4 of 4
+[spike] T=15.03 TELL four_loops src1 tell=0.5947 isPlaying=true
+[spike] T=16.01 playing=4 of 4
+[spike] T=16.01 TELL four_loops src1 tell=0.0572 isPlaying=true
+[spike] T=17.00 playing=4 of 4
+[spike] T=17.00 TELL four_loops src1 tell=0.3482 isPlaying=true
+[spike] T=18.00 playing=4 of 4
+[spike] T=18.00 TELL four_loops src1 tell=0.3827 isPlaying=true
+[spike] T=19.00 PHASE seekE_probe start
+[spike] T=19.00 seekE duration=0.8000 active=5
+[spike] T=19.50 SEEK seekE before/clone-of-playing asked=0.5009 immediately a=0.5009 b=0.5009
+[spike] T=19.60 SEEK seekE before/clone-of-playing +100ms a=0.5968 b=0.5968 phase_diff_ms=0.0
+[spike] T=20.32 SEEK seekE before/clone-of-base asked=0.5109 immediately a=0.5109 b=0.5108
+[spike] T=20.42 SEEK seekE before/clone-of-base +100ms a=0.6175 b=0.6174 phase_diff_ms=0.0
+[spike] T=21.12 SEEK seekE after/clone-of-playing asked=0.5102 immediately a=0.5102 b=0.5102
+[spike] T=21.22 SEEK seekE after/clone-of-playing +100ms a=0.6168 b=0.6168 phase_diff_ms=0.0
+[spike] T=21.92 SEEK seekE after/clone-of-base asked=0.5095 immediately a=0.5095 b=0.5095
+[spike] T=22.02 SEEK seekE after/clone-of-base +100ms a=0.6161 b=0.6161 phase_diff_ms=0.0
+[spike] T=22.72 SEEK seekE before/clone-of-playing asked=0.5088 immediately a=0.5088 b=0.5088
+[spike] T=22.82 SEEK seekE before/clone-of-playing +100ms a=0.6154 b=0.6154 phase_diff_ms=0.0
+[spike] T=23.52 SEEK seekE before/clone-of-base asked=0.5188 immediately a=0.5188 b=0.5188
+[spike] T=23.62 SEEK seekE before/clone-of-base +100ms a=0.6147 b=0.6147 phase_diff_ms=0.0
+[spike] T=24.32 SEEK seekE after/clone-of-playing asked=0.5181 immediately a=0.5181 b=0.5181
+[spike] T=24.42 SEEK seekE after/clone-of-playing +100ms a=0.6141 b=0.6141 phase_diff_ms=0.0
+[spike] T=25.13 SEEK seekE after/clone-of-base asked=0.5175 immediately a=0.5175 b=0.5175
+[spike] T=25.23 SEEK seekE after/clone-of-base +100ms a=0.6134 b=0.6134 phase_diff_ms=0.0
+[spike] T=27.00 PHASE seekE_stats start
+[spike] T=27.00 TELL granularity: 2653 frames, 693 value changes, min step 0.0107 s, max step 0.1279 s
+[spike] T=28.01 PHASE ramp24 start
+[spike] T=28.01 n_sources=5 isPlaying=5 active=5
+[spike] T=29.02 n_sources=7 isPlaying=7 active=7
+[spike] T=30.01 n_sources=9 isPlaying=9 active=9
+[spike] T=31.01 n_sources=12 isPlaying=12 active=12
+[spike] T=32.01 n_sources=14 isPlaying=14 active=14
+[spike] T=33.01 n_sources=17 isPlaying=17 active=17
+[spike] T=34.01 n_sources=19 isPlaying=19 active=19
+[spike] T=35.01 n_sources=22 isPlaying=22 active=22
+[spike] T=36.03 n_sources=24 isPlaying=24 active=24
+[spike] T=37.01 PHASE ramp32 start
+[spike] T=37.01 n_sources=25 isPlaying=25 active=25
+[spike] T=38.01 n_sources=27 isPlaying=27 active=27
+[spike] T=39.01 n_sources=29 isPlaying=29 active=29
+[spike] T=40.01 n_sources=32 isPlaying=32 active=32
+[spike] T=41.01 n_sources=32 isPlaying=32 active=32
+[spike] T=42.01 n_sources=32 isPlaying=32 active=32
+[spike] T=43.01 n_sources=32 isPlaying=32 active=32
+[spike] T=44.02 n_sources=32 isPlaying=32 active=32
+[spike] T=45.01 n_sources=32 isPlaying=32 active=32
+[spike] T=46.01 PHASE ramp64 start
+[spike] T=46.01 clone cost so far: 32 clones, avg 0.059 ms
+[spike] T=46.01 n_sources=33 isPlaying=33 active=33 play()_returned_false=0
+[spike] T=47.01 n_sources=39 isPlaying=39 active=39 play()_returned_false=0
+[spike] T=48.06 n_sources=46 isPlaying=46 active=46 play()_returned_false=0
+[spike] T=49.01 n_sources=52 isPlaying=52 active=52 play()_returned_false=0
+[spike] T=50.01 n_sources=59 isPlaying=59 active=59 play()_returned_false=0
+[spike] T=51.01 n_sources=65 isPlaying=64 active=64 play()_returned_false=1
+[spike] T=52.01 n_sources=72 isPlaying=64 active=64 play()_returned_false=8
+[spike] T=53.01 n_sources=72 isPlaying=64 active=64 play()_returned_false=8
+[spike] T=54.09 n_sources=72 isPlaying=64 active=64 play()_returned_false=8
+[spike] T=55.01 n_sources=72 isPlaying=64 active=64 play()_returned_false=8
+[spike] T=56.01 n_sources=72 isPlaying=64 active=64 play()_returned_false=8
+[spike] T=57.01 n_sources=72 isPlaying=64 active=64 play()_returned_false=8
+[spike] T=58.02 PHASE stop_all start
+[spike] T=58.02 stopped all; isPlaying=0 active=0
+[spike] T=60.02 PHASE sine_steady start
+[spike] T=64.02 PHASE sine_pitch start
+[spike] T=68.03 PHASE sine_volume start
+[spike] T=72.03 PHASE sine_stop start
+[spike] T=73.11 PHASE pan_left start
+[spike] T=73.11 setPosition on mono source ok=true
+[spike] T=75.11 PHASE pan_center start
+[spike] T=77.11 PHASE pan_right start
+[spike] T=79.11 PHASE pan_hard_right start
+[spike] T=81.11 PHASE pan_wide_left start
+[spike] T=83.11 PHASE pan_sweep start
+[spike] T=86.12 PHASE pan_stop start
+[spike] T=87.12 PHASE seekL_probe start
+[spike] T=87.12 seekL duration=0.8000 active=1
+[spike] T=87.62 SEEK seekL before/clone-of-playing asked=0.5009 immediately a=0.5009 b=0.5009
+[spike] T=87.72 SEEK seekL before/clone-of-playing +100ms a=0.5968 b=0.5968 phase_diff_ms=0.0
+[spike] T=88.42 SEEK seekL before/clone-of-base asked=0.5002 immediately a=0.5002 b=0.5002
+[spike] T=88.53 SEEK seekL before/clone-of-base +100ms a=0.6068 b=0.6068 phase_diff_ms=0.0
+[spike] T=89.23 SEEK seekL after/clone-of-playing asked=0.5102 immediately a=0.5102 b=0.5102
+[spike] T=89.33 SEEK seekL after/clone-of-playing +100ms a=0.6061 b=0.6061 phase_diff_ms=0.0
+[spike] T=90.03 SEEK seekL after/clone-of-base asked=0.5095 immediately a=0.5095 b=0.5095
+[spike] T=90.13 SEEK seekL after/clone-of-base +100ms a=0.6054 b=0.6054 phase_diff_ms=0.0
+[spike] T=90.83 SEEK seekL before/clone-of-playing asked=0.5088 immediately a=0.5088 b=0.5088
+[spike] T=90.93 SEEK seekL before/clone-of-playing +100ms a=0.6048 b=0.6048 phase_diff_ms=0.0
+[spike] T=91.63 SEEK seekL before/clone-of-base asked=0.5188 immediately a=0.5188 b=0.5188
+[spike] T=91.73 SEEK seekL before/clone-of-base +100ms a=0.6147 b=0.6147 phase_diff_ms=0.0
+[spike] T=92.44 SEEK seekL after/clone-of-playing asked=0.5181 immediately a=0.5181 b=0.5181
+[spike] T=92.54 SEEK seekL after/clone-of-playing +100ms a=0.6141 b=0.6141 phase_diff_ms=0.0
+[spike] T=93.24 SEEK seekL after/clone-of-base asked=0.5175 immediately a=0.5175 b=0.5175
+[spike] T=93.34 SEEK seekL after/clone-of-base +100ms a=0.6134 b=0.6134 phase_diff_ms=0.0
+[spike] T=95.12 PHASE seekL_stats start
+[spike] T=95.12 TELL granularity: 2689 frames, 709 value changes, min step 0.0107 s, max step 0.0533 s
+[spike] T=96.16 PHASE xfade start
+[spike] T=97.16 PHASE_MARK xfade_start round=1 order=seek-then-play a=0.2444 b=0.2444
+[spike] T=98.16 PHASE_MARK xfade_end round=1
+[spike] T=98.66 PHASE_MARK xfade_start round=2 order=seek-then-play a=0.1472 b=0.1472
+[spike] T=99.66 PHASE_MARK xfade_end round=2
+[spike] T=100.16 PHASE_MARK xfade_start round=3 order=seek-then-play a=0.0392 b=0.0392
+[spike] T=101.16 PHASE_MARK xfade_end round=3
+[spike] T=101.67 PHASE_MARK xfade_start round=4 order=play-then-seek a=0.7526 b=0.7526
+[spike] T=102.67 PHASE_MARK xfade_end round=4
+[spike] T=103.17 PHASE_MARK xfade_start round=5 order=play-then-seek a=0.6553 b=0.6553
+[spike] T=104.17 PHASE_MARK xfade_end round=5
+[spike] T=104.67 PHASE_MARK xfade_start round=6 order=play-then-seek a=0.5580 b=0.5580
+[spike] T=105.67 PHASE_MARK xfade_end round=6
+[spike] T=110.16 PHASE xfade_stop start
+[spike] T=111.16 PHASE pause_resume start
+[spike] T=112.17 PAUSE before a(playing=true tell=0.202) c(playing=true tell=0.202)
+[spike] T=112.46 PAUSE after Source:pause a(playing=false tell=0.202) c(playing=true tell=0.500)
+[spike] T=113.66 PAUSE 1.2 s later a(playing=false tell=0.202) c(playing=true tell=0.094)
+[spike] T=113.96 RESUME after Source:play a(playing=true tell=0.500) c(playing=true tell=0.392)
+[spike] T=114.36 love.audio.pause() a(playing=false tell=0.500) c(playing=false tell=0.392)
+[spike] T=114.76 love.audio.play(a, c) a(playing=true tell=0.095) c(playing=true tell=0.787)
+[spike] T=117.17 PHASE pause_stop start
+[spike] T=118.17 PHASE oneshots_music start
+[spike] T=118.17 music isPlaying=true duration=29.54
+[spike] T=118.32 ONESHOT i=1 isPlaying at +0.15 s = true (expected true)
+[spike] T=118.77 ONESHOT i=1 isPlaying at +0.6 s = false (expected false)
+[spike] T=119.32 ONESHOT i=5 isPlaying at +0.15 s = true (expected true)
+[spike] T=119.78 ONESHOT i=5 isPlaying at +0.6 s = false (expected false)
+[spike] T=120.34 ONESHOT i=1 isPlaying at +0.15 s = true (expected true)
+[spike] T=120.83 ONESHOT i=1 isPlaying at +0.6 s = false (expected false)
+[spike] T=121.34 ONESHOT i=5 isPlaying at +0.15 s = true (expected true)
+[spike] T=121.79 ONESHOT i=5 isPlaying at +0.6 s = false (expected false)
+[spike] T=122.35 ONESHOT i=1 isPlaying at +0.15 s = true (expected true)
+[spike] T=122.80 ONESHOT i=1 isPlaying at +0.6 s = false (expected false)
+[spike] T=123.36 ONESHOT i=5 isPlaying at +0.15 s = true (expected true)
+[spike] T=123.81 ONESHOT i=5 isPlaying at +0.6 s = false (expected false)
+[spike] T=127.17 PHASE bulk_pause start
+[spike] T=128.17 BULK before love.audio.pause(): playing=3 active=4
+[spike] T=128.17 BULK love.audio.pause() ok=true returned=table#4
+[spike] T=129.17 BULK after love.audio.pause(): playing=0 active=4 tell(last)=0.202
+[spike] T=131.17 PHASE bulk_individual start
+[spike] T=131.17 BULK Source:stop() on each: playing=0 active=1
+[spike] T=134.17 PHASE danger start
+[spike] T=134.17 DANGER skipped (run with --danger=playlist|playtable|pauselist|stoplist|pauseall|stopall)
+[spike] T=140.17 PHASE end start
+[spike] T=140.17 SUMMARY frames=46060 active=0
+[spike] T=140.17 DONE
+-rw-r--r--+ 1 agent agent 25272908 Dec 11 23:44 build/spikes/capture/audiopage.wav

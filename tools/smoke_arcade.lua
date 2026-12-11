@@ -159,6 +159,7 @@ function SmokeArcade.install(app, args)
   end
 
   local scenarios = {}
+  local mem, created = {}, nil
 
   function scenarios.loop()
     for round = 1, rounds do
@@ -204,6 +205,22 @@ function SmokeArcade.install(app, args)
       expect(not app.sessionLive, "session still live after the abandon")
       drivers[1] = true
       counters.sessions = counters.sessions + 1
+      -- bounded resources across repeated sessions: Lua memory after a full collection, audio sources created
+      collectgarbage()
+      collectgarbage()
+      local kb = collectgarbage("count")
+      local st = app.audio and app.audio:stats()
+      mem[round] = kb
+      log("round %d resources: lua %.0f KB, audio sources created %s (peak playing %s)", round, kb,
+        st and tostring(st.created) or "-", st and tostring(st.peakSources) or "-")
+      if round >= 3 then
+        expect(kb < mem[2] * 1.2 + 1024, ("Lua memory grows across sessions: %.0f KB -> %.0f KB"):format(mem[2], kb))
+      end
+      if st then
+        created = created or st.created
+        expect(st.created == created, "audio sources were created during play")
+        expect((st.peakSources or 0) <= (app.cfg.max_sources or 32), "audio source cap exceeded")
+      end
     end
   end
 

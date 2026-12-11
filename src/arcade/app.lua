@@ -85,6 +85,7 @@ function App.new(args)
   self.frameEvents = {}
   self.audioMode = "silent"
   self.AS = try("src.render.arcade_screens")
+  if self.AS then self.AS.prepare(self.game.layout) end
   local Audio = try("src.audio")
   local BackendLove = try("src.audio.backend_love")
   local manifest = try("assets.audio.manifest")
@@ -213,6 +214,7 @@ function App:update(dt)
   local game, m = self.game, self.machine
   self.time = self.time + dt
   if game.heartbeat then game:heartbeatUpdate(dt) end
+  self:applyFocus(dt)
   Devices.update()
   local physical = {}
   for slot = 1, 4 do physical[slot] = Devices.physical(slot) end
@@ -296,10 +298,7 @@ function App:draw()
     game:drawContent(m.state == "race")
   end
   if self.AS then
-    self.AS.draw(L, m, self:env())
-    if m.state == "attract" and m.page == "demo" and self.AS.drawDemoOverlay then
-      self.AS.drawDemoOverlay(L, m, self:env())
-    end
+    self.AS.draw(L, m, self:env()) -- also draws overlays, notices, transitions and the demo marquee
   elseif not scene then
     drawFallback(L, m)
   end
@@ -321,11 +320,23 @@ function App:keypressed(key)
   self.game:keypressed(key)
 end
 
-function App:resized() self.game:resized() end
+function App:resized()
+  self.game:resized()
+  if self.AS then self.AS.prepare(self.game.layout) end
+end
+-- Focus changes are applied after 0.2 s of a stable value: the browser fires focus true/false/true in its first frame.
 function App:focus(f)
-  self.focused = f and true or false
-  self.game.focused = self.focused
-  if self.audio then self.audio:focus(self.focused) end
+  self.focusWanted, self.focusT = f and true or false, 0
+end
+
+function App:applyFocus(dt)
+  if self.focusWanted == nil then return end
+  self.focusT = self.focusT + dt
+  if self.focusT >= 0.2 and self.focusWanted ~= self.focused then
+    self.focused = self.focusWanted
+    self.game.focused = self.focused
+    if self.audio then self.audio:focus(self.focused) end
+  end
 end
 function App:gamepadpressed() end
 function App:joystickAdded(j) Devices.joystickAdded(j) end

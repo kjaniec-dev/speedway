@@ -1,6 +1,6 @@
 -- Race game (G1): a competition of 1-15 heats for 1-4 human riders plus AI, on one stadium.
 -- Wraps the pure Session (rules, AI, competition) with input, rendering, pause handling
--- and the plain-text screens between heats. Practice (the G0 prototype) lives in
+-- and the result screens between heats (render/screens.lua). Practice (the G0 prototype) lives in
 -- src/practice.lua.
 local Session = require("src.app.session")
 local World = require("src.sim.world")
@@ -13,7 +13,6 @@ local Bikes = require("src.render.bikes")
 local Effects = require("src.render.effects")
 local RaceView = require("src.render.raceview")
 local Screens = require("src.render.screens")
-local PixelFont = require("src.render.pixelfont")
 local Post = require("src.render.post")
 local Screen = require("src.platform.screen")
 local Track = require("src.sim.track")
@@ -23,6 +22,7 @@ Game.__index = Game
 
 local MAX_FRAME = 0.25
 local MIN_SCREEN_TIME = 0.9 -- seconds a result screen cannot be skipped (held buttons)
+Screens.PROMPT_AT = MIN_SCREEN_TIME -- the screens light their prompt when a press starts to count
 
 -- opts: dev, res, profile, humans (slots), heats, difficulty, tieBreak, seed, track,
 --       slideMode, ffwd (ticks), stop (state name), demo
@@ -51,7 +51,18 @@ function Game.new(opts)
   self:newSession(opts.profile or "arcade")
   self:setResolution(opts.res or "640x512")
   if opts.ffwd then self:fastForward(opts.ffwd, opts.stop) end
+  if self.dev then self:devPresentation() end
   return self
+end
+
+-- Dev only, for presentation work and documentation captures (see src/dev/hudfake.lua):
+--   SPEEDWAY_HUD_FAKE=CODE[:slot][@age],...   referee decisions on the HUD
+--   SPEEDWAY_SCREENTIME=SECONDS               time already spent on the result screen (animation progress)
+function Game:devPresentation()
+  local fake = os.getenv("SPEEDWAY_HUD_FAKE")
+  if fake and fake ~= "" then require("src.dev.hudfake").apply(self, fake) end
+  local st = tonumber(os.getenv("SPEEDWAY_SCREENTIME") or "")
+  if st and self.session.state ~= "heat" then self.screenTime = st end
 end
 
 function Game:newSession(profileId)
@@ -176,6 +187,8 @@ function Game:advanceFixed(ticks)
   self.fixedStep = true
   self.animTime = self.animTime + ticks * World.DT
   local s = self.session
+  -- result screens animate on screen time: step it by the same amount of simulated time
+  if s.state ~= "heat" then self.screenTime = self.screenTime + ticks * World.DT end
   for _ = 1, ticks do
     if s.state ~= "heat" then break end
     self:simStep()
@@ -185,8 +198,20 @@ end
 function Game:fastForward(ticks, stop)
   local s = self.session
   local n = 0
+  -- stop = "standings" or "standings@3" (stop at the third time the state is reached)
+  local stopState, stopNth = stop, 1
+  if stop then
+    local name, nth = tostring(stop):match("^(%a+)@(%d+)$")
+    if name then stopState, stopNth = name, tonumber(nth) end
+  end
+  local seen = 0
+  local lastSeen
   while n < ticks do
-    if s.state == stop then break end
+    if s.state ~= lastSeen then
+      lastSeen = s.state
+      if s.state == stopState then seen = seen + 1 end
+    end
+    if s.state == stopState and seen >= stopNth then break end
     if s.state == "heat" then
       if self.dev then self:devFall() end
       local events = Session.step(s, nil)
@@ -362,19 +387,12 @@ function Game:drawRace(alpha)
   if self.dev and require("src.dev.overlay").showTelemetry then
     for _, rider in ipairs(heat.world.riders) do Bikes.drawVectors(L, rider, alpha) end
   end
-  local banner
+  local pause
   if self.paused then
-    if self.pauseReason == "focus" then banner = "PAUSED - PRESS A"
-    elseif self.pauseReason == "controller" then banner = "CONTROLLER LOST" else banner = "PAUSED" end
+    pause = (self.pauseReason == "focus" and "focus") or (self.pauseReason == "controller" and "controller") or "pause"
   end
-  RaceView.drawOverlay(L, heat, alpha, { banner = banner })
+  RaceView.drawOverlay(L, heat, alpha, { pause = pause, lostSlots = self.lostSlots })
   RaceView.drawBars(L, s, { hint = self.hint })
-  if self.pauseReason == "controller" then
-    local names = {}
-    for _, slot in ipairs(self.lostSlots or {}) do names[#names + 1] = "P" .. slot end
-    PixelFont.printCentered(table.concat(names, " ") .. ": RECONNECT THE PAD, OR PRESS ENTER (AI TAKES OVER)",
-      L.w / 2, L.oy + 78, { 1, 0.85, 0.25, 1 }, 1)
-  end
 end
 
 -- Shadow settings for the sprite of a bike under the current light (sun by day, the floodlights at
@@ -402,11 +420,11 @@ function Game:draw()
   love.graphics.setColor(1, 1, 1)
   self:drawRace(alpha)
   if s.state == "result" then
-    Screens.heatResult(L, s, self:anyHuman())
+    Screens.heatResult(L, s, self:anyHuman(), self.screenTime)
   elseif s.state == "standings" then
-    Screens.standings(L, s, false, self:anyHuman())
+    Screens.standings(L, s, false, self:anyHuman(), self.screenTime)
   elseif s.state == "final" then
-    Screens.standings(L, s, true, self:anyHuman())
+    Screens.standings(L, s, true, self:anyHuman(), self.screenTime)
   end
   Screen.finish(self.postEnabled and self.post or nil)
   if self.dev then require("src.dev.overlay").draw(self) end

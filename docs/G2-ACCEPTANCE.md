@@ -1,6 +1,8 @@
 # G2 Visuals: closeout and acceptance record
 
-Branch `g2-visuals`, Draft PR #2 (G2 to main). **Not merged: merging needs the owner's explicit authorization. G3 not started.**
+**G2 is CLOSED.** PR #2 was squash-merged into `main` on 2026-12-11 with the owner's explicit authorization, at the exact reviewed
+head `66c0b96cbe44aead76b8a0ddd9a794844ce374b9` (merge commit `b6edd78d611ae1e65a389bc0bebf6b99c8d65b75`; its tree is identical to
+the tree of `66c0b96`). See section 7. G3 not started.
 
 ## 1. Owner acceptance (native macOS)
 
@@ -23,8 +25,9 @@ What the acceptance does **not** cover is in section 5.
 
 ## 2. Simulation evidence discrepancy (G1 63.6 s vs G2 REVIEW.md 63.2 s)
 
-**Conclusion: no change in simulation behaviour. The two numbers are two different sample sizes of the same deterministic
-simulation. Nothing was retuned.**
+**Conclusion: no change in simulation behaviour between G1 and G2 (controlled comparison below). The G2 documents compared two
+different sample sizes (12 heats vs the 40-heat default); see the clarification in section 7 about what this does and does not
+explain. Nothing was retuned.**
 
 ### Method
 
@@ -81,8 +84,9 @@ Both are real outputs of `tools/heatsim.lua <N> simulation mixed`; only N differ
 Arcade: 57.1 s at 12 and 40 heats in both trees (57.2 s at 100, 57.1 s at 200). Full competitions (30 x 4 heats): Arcade 57.1 s,
 Simulation 64.1 s in both trees; the `make compsim` default (20 x 4): Arcade 57.1 s, Simulation 64.4 s.
 
-The figure "63.6 s" is not written in any repository document (the G1 acceptance record says 63.5 s, the 200-heat investigation); it
-is the default 40-heat run. The error was in the G2 documents, which quoted the 12-heat gate value (63.2 s) as if it were the
+The figure "63.6 s" is not written in any repository document (the G1 acceptance record says 63.5 s, the 200-heat investigation).
+It is reproduced here by the default 40-heat run (but see section 7: this does not conclusively explain the historical
+observation). The error in the G2 documents was which quoted the 12-heat gate value (63.2 s) as if it were the
 G1 figure ("as in G1 and G2-A"). The claim "unchanged" was right, the comparison basis was not stated. `docs/g2b/REVIEW.md` and
 `docs/G2-PLAN.md` are corrected to say which sample each number comes from.
 
@@ -149,3 +153,36 @@ No unnecessary visual changes were made in the closeout, and no simulation, phys
 - **Open:** section 5 (browser 60 FPS on real hardware, physical controllers, no numeric native performance, Classic HUD
   layout to G4, practice-mode visual parity).
 - **Not done, by instruction:** no merge, no G3, no new native session.
+
+## 7. Closure (2026-12-11)
+
+Independent review: approved, no blocking findings (PR open and mergeable at `66c0b96`, CI run 48773007433 successful, changes after the
+accepted runtime HEAD documentation-only, no changes to simulation, AI, session, competition, core, input, configuration or tracks;
+the trace implementation and the relevant `game.lua` changes were inspected). The owner authorized a squash merge at exactly that head.
+
+| Step | Result |
+|---|---|
+| Remote head and CI verified before merging | `g2-visuals` = `66c0b96`; CI 9 of 9 jobs green |
+| Merge | PR #2 marked ready, squash-merged with the expected head enforced: merge commit `b6edd78d611ae1e65a389bc0bebf6b99c8d65b75` |
+| Merged tree | `main^{tree}` = `66c0b96^{tree}` = `03f67bb7e2f0cd8360096c58dd0231e180e47506` |
+| Local `main` | fast-forwarded to `b6edd78` |
+| Post-merge CI on `b6edd78` (run 48870063335) | success, 9 of 9 jobs (lint, luajit, lua51, smoke 1 to 6) |
+
+No runtime change was made after `e80416a`; no further native acceptance is requested; G3 is not started.
+
+### Two evidence clarifications (non-blocking)
+
+1. **The 63.6 s figure.** The historical native macOS G1 log reported 63.6 s for **12 heats**. The sample-size experiment in section 2
+   reproduces 63.6 s at **40 heats** in the Linux sandbox, but it **does not conclusively explain** that historical macOS observation
+   (the same 12-heat run gives 63.2 s here). The controlled G1/G2 comparisons (same interpreter, seeds, profile, track, difficulty and
+   commands) nevertheless show **no regression**: identical outputs and identical per-tick hashes.
+2. **Scope of the deterministic trace.** `docs/g2-determinism-trace.lua` exercises the pure `Session` **without rendering**. It
+   establishes headless deterministic equivalence between G1 and G2. Rendering isolation (no visual use of the simulation RNG, no
+   write-back into the world) is supported separately by code inspection (section 3) and by the application tests and smoke runs,
+   not by the trace.
+
+### Preserved, unchanged
+
+All limitations of section 5 stand: browser 60 FPS on real hardware not established, physical controller acceptance open, no numerical
+native performance claimed, Classic-specific HUD layout adaptation (G4), practice-mode visual parity open. The G1 findings deferred
+to G4 (starting gate, racing line, AI balance; `docs/G1-ACCEPTANCE.md`) remain deferred.

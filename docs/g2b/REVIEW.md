@@ -1,6 +1,6 @@
 # G2-B review package
 
-Branch `g2-visuals`, Draft PR #2. **Not merged. G3 not started.** Native macOS acceptance was given by the owner on
+Branch `g2-visuals`, PR #2 (squash-merged 2026-12-11, `b6edd78`; G3 not started). Native macOS acceptance was given by the owner on
 2026-12-11 for runtime HEAD `e80416a` (A1 to A4 PASS): see [../G2-ACCEPTANCE.md](../G2-ACCEPTANCE.md), which also holds the final
 limitations and the deterministic comparison with G1. The checklist at the end of this page is kept as the record of what was run.
 

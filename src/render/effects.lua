@@ -305,9 +305,9 @@ function Effects:tick(world, dt, events)
     love.graphics.setCanvas(self.wear)
     for k = 1, self.stampN do
       if self.stampL[k] then
-        love.graphics.setColor(0.93, 0.74, 0.5, 0.45)
+        love.graphics.setColor(0.93, 0.74, 0.5, 0.30)
       else
-        love.graphics.setColor(0.2, 0.11, 0.06, 0.5)
+        love.graphics.setColor(0.2, 0.11, 0.06, 0.34)
       end
       love.graphics.rectangle("fill", self.stampX[k], self.stampY[k], 1, 1)
     end
@@ -419,7 +419,7 @@ function Effects:tick(world, dt, events)
           if k == KIND_SPARK then
             self.age[i] = self.max[i] -- sparks die on the ground
           else
-            if k == KIND_GRAVEL and self.stampN < 48 and self.rnd:random() < 0.3 then
+            if k == KIND_GRAVEL and self.stampN < 24 and self.rnd:random() < 0.10 then
               local n = self.stampN + 1
               self.stampN = n
               self.stampX[n], self.stampY[n] = floor(L.ox + self.x[i] * L.ppm), floor(L.oy - self.y[i] * L.ppm)

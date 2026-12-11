@@ -44,6 +44,8 @@ function Game.new(opts)
   self.screenTime = 0
   self.prevPressed = true
   self.trackBuilt = Track.build(self.trackDef)
+  self.drawOrder, self.drawKey = {}, {}
+  self.heartbeat = love.system.getOS() == "Web"
   self.look = opts.look == "night" and "night" or "day"
   self:newSession(opts.profile or "arcade")
   self:setResolution(opts.res or "640x512")
@@ -236,7 +238,19 @@ function Game:updatePauseState()
   return self.paused
 end
 
+-- Browser smoke test (tools/web): a console line every two seconds of real time.
+function Game:heartbeatUpdate(dt)
+  self.beatT = (self.beatT or 0) + dt
+  if self.beatT >= 2 then
+    self.beatT = 0
+    local fx = self.effects
+    print(string.format("[web] fps %d tick %d state %s particles %d res %s look %s", love.timer.getFPS(),
+      self.world.tick, self.session.state, fx and fx.n or 0, self.res, self.look))
+  end
+end
+
 function Game:update(dt)
+  if self.heartbeat then self:heartbeatUpdate(dt) end
   local s = self.session
   Devices.update() -- ends a release latch as soon as its button is let go, on any screen
   if s.state ~= self.lastState then self:enterState(s.state) end
@@ -311,11 +325,27 @@ function Game:drawRace(alpha)
       Bikes.drawBody(L, bd, hr.color, alpha, sctx)
     end
   end
-  for i, hr in ipairs(heat.riders) do
+  -- standing riders back to front: the one lower on the screen is nearer and covers the one above
+  local order, n = self.drawOrder, 0
+  for i = 1, #heat.riders do
     local rr = heat.world.riders[i]
     if not rr.out and not rr.fall then
-      Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, i, alpha, sctx)
+      n = n + 1
+      order[n] = i
+      self.drawKey[i] = rr.bike.y -- world y grows up the screen: smaller y = lower on the screen = nearer
     end
+  end
+  for k = n + 1, #order do order[k] = nil end
+  for k = 2, n do -- insertion sort, descending world y (4 elements)
+    local v = order[k]
+    local j = k - 1
+    while j >= 1 and self.drawKey[order[j]] < self.drawKey[v] do order[j + 1] = order[j]; j = j - 1 end
+    order[j + 1] = v
+  end
+  for k = 1, n do
+    local i = order[k]
+    local rr, hr = heat.world.riders[i], heat.riders[i]
+    Bikes.draw(L, { bike = rr.bike, color = hr.color, ghost = rr.ghost }, i, alpha, sctx)
   end
   fx:drawAir()
   RaceView.drawTape(L, heat)

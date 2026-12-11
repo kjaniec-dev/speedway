@@ -91,10 +91,19 @@ Type is the existing original 5x7 pixel font with an outlined variant; no third-
 6. Performance (frame time at both resolutions, bounded particles), browser smoke test for the new assets/blend modes,
    asset provenance and regeneration notes, final validation checklist (G2-C).
 
-## 6. Verified so far
+## 6. Verified so far (G2-A)
 
-Full `make check` on the final tree (Linux aarch64 sandbox): luacheck 0 warnings; 188 tests pass on LuaJIT 2.1 and on Lua 5.1 (179 G1 + 9 new asset/stadium tests); headless heats and competitions all finish; smoke self-test and the real-app smoke matrix (quick set) pass. Browser, native macOS and performance were NOT run. Dev capture note: screenshots in `--shot` mode are taken from the
-window, so the 512x384 frames appear at 2x.
+Two different levels of evidence existed at the G2-A review; they are kept apart here on purpose.
+
+| Commit | What was run | Result |
+|---|---|---|
+| `e43d3d4` G2-A prototype | **Full `make check`**, as recorded in the original G2-A report (luacheck, tests on LuaJIT and Lua 5.1, headless simulations, smoke self-test, quick real-app smoke set) | 0 lint warnings; 188 tests pass on LuaJIT 2.1 and on Lua 5.1 (179 G1 + 9 new asset/stadium tests); all heats and competitions finish; smoke OK |
+| `fd49bdc` G2-A final lighting tweak | **Only targeted tests** at the time (asset/stadium tests and a capture), as the G2-A review pointed out; the full check was **not** re-run on this commit then | n/a |
+| `fd49bdc` (re-verified during G2-B) | **Full `make check`** on a clean checkout of exactly that commit (`git worktree add --detach`, Linux aarch64 sandbox, 7 min 24 s) | luacheck 0 warnings in 79 files; 188/188 on LuaJIT and 188/188 on Lua 5.1; 12 AI heats per profile all finished (Arcade 57.1 s average, Simulation 63.2 s), 3x2 competitions per profile finished; smoke self-test OK and all 6 quick-set smoke runs reported `[smoke] OK` |
+
+The Draft PR (#2) was opened for G2 after the review, so CI now validates every push to `g2-visuals`; before that,
+pushes to this branch ran no CI (the workflow triggers on pull requests and on pushes to `main` only).
+Browser, native macOS and performance were not part of the G2-A evidence (see `docs/g2b/` for G2-B measurements).
 
 ## 7. Known limitations of the prototype
 

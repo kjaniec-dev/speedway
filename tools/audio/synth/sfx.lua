@@ -148,12 +148,12 @@ B.start_horn = function(rng)
   L.mix(b, L.burst(rng, 0.08, 0.025, 500, 2500), 0, 0.5)
   b = L.lp(b, 3000, 1)
   b = L.reverb(b, 0.25, 0.18, 0.7)
-  return b, { peak = -6, fadeOut = 0.05, len = 1.2 }
+  return b, { peak = -6, fadeOut = 0.05, len = 1.1 }
 end
 
 -- Riding layers (loops) -------------------------------------------------------------------------------------------
 -- Each renders 2.0 s + 0.4 s of overlap that L.seamless folds into the head.
-local LOOP_SEC, LOOP_XF = 1.6, 0.4
+local LOOP_SEC, LOOP_XF = 1.4, 0.4
 
 B.slide_loop = function(rng)
   local sec = LOOP_SEC + LOOP_XF
@@ -258,7 +258,7 @@ B.fence_hit = function(rng, v)
     t = t + 0.02 + rng:next() * 0.045
     L.mix(b, L.burst(rng, 0.05, 0.012, 1800, 6500), t, 0.6 * exp(-t / 0.3))
   end
-  return L.reverb(b, 0.25, 0.14, 0.8), { peak = -6, fadeOut = 0.15, soft = 1.5, len = 0.95 }
+  return L.reverb(b, 0.25, 0.14, 0.8), { peak = -6, fadeOut = 0.15, soft = 1.5, len = 0.8 }
 end
 
 local function bodyFall(rng, b, t0, weight)
@@ -297,7 +297,7 @@ B.crash_heavy = function(rng, v)
   L.modes(b, 0.58, { { 430, 0.15, 0.1 }, { 760, 0.1, 0.08 } }, 1, 0.1, rng)
   local sl = L.svf(L.noise(rng, 1.3), function(t) return 3000 * exp(-t * 1.6) + 450 end, 0.8, "band")
   L.mix(b, L.mulEnv(sl, function(t) return L.ad(t, 0.04, 0.4) end), 0.05, 1.8)
-  return L.reverb(b, 0.35, 0.13, 0.9), { peak = -6, fadeOut = 0.3, soft = 1.6, len = 2.0 }
+  return L.reverb(b, 0.35, 0.13, 0.9), { peak = -6, fadeOut = 0.3, soft = 1.6, len = 1.7 }
 end
 
 B.recover = function(rng)
@@ -325,7 +325,7 @@ B.red_flag = function(rng)
     L.mix(h, n, 0, 0.6)
   end
   L.mix(b, L.lp(h, 1800, 1), 0.28, 1)
-  return L.reverb(b, 0.25, 0.14, 0.7), { peak = -6, fadeOut = 0.15, len = 1.4 }
+  return L.reverb(b, 0.25, 0.14, 0.7), { peak = -6, fadeOut = 0.15, len = 1.2 }
 end
 
 B.restart_horn = function(rng)
@@ -395,7 +395,7 @@ B.bell_lastlap = function(rng)
     L.modes(b, t0, modes, 0.55 * (k == 5 and 1.1 or 0.85), 0.006, rng)
     L.mix(b, L.burst(rng, 0.01, 0.002, 2500, nil), t0, 0.3)
   end
-  return L.reverb(b, 0.4, 0.16, 0.9), { peak = -6, fadeOut = 0.4, len = 2.4 }
+  return L.reverb(b, 0.4, 0.16, 0.9), { peak = -6, fadeOut = 0.4, len = 2.0 }
 end
 
 B.finish_pass = function(rng)
@@ -422,7 +422,7 @@ B.chequered = function(rng)
   stab(0.12, { 55, 62, 67, 71 }, 0.3, 0.8)
   stab(0.5, { 60, 67, 72, 76 }, 1.2, 1.0)
   L.mix(b, L.thump(0.3, 110, 50, 0.05, 0.1), 0.5, 0.7)
-  return L.reverb(b, 0.4, 0.18, 1.0), { peak = -6, fadeOut = 0.35, len = 2.0 }
+  return L.reverb(b, 0.4, 0.18, 1.0), { peak = -6, fadeOut = 0.35, len = 1.8 }
 end
 
 -- Module ----------------------------------------------------------------------------------------------------------

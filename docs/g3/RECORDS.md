@@ -253,6 +253,16 @@ Known limits and decisions to be aware of:
    lap. Submission stays ONE `submitMany` per heat, now delayed by those few ticks (7 in practice); anything that would replace the
    heat, observer or session flushes first (`Recorder:flush`), so nothing is lost or submitted twice. Not used: a lap time from
    `finishTime - lapStart` (the finish is not at the line: a different distance), or any extrapolation.
+   **What the closing lap is, and is not.** It is a bounded counterfactual continuation: the lap the rider would have ridden had the
+   heat simply gone on for those few ticks, with the controls the player holds AFTER the finish (the chequered flag has fallen, the
+   result screen is already up). It is not a lap the player visibly completed on the track, and nothing of it is shown in the
+   simulation or on screen. It is limited to the rider's own copy (no contact, nobody else moves), to `Tail.LIMIT` ticks, and to
+   clean laps. **An early flush can discard it:** if the heat, the observer or the session is replaced before the copy has settled
+   (the player leaves the result screen at once, the session ends, a new session starts), `Recorder:flush` submits the heat and laps
+   1..n-1 and the unsettled closing lap is dropped, never estimated.
+   The observer sees every actual simulation tick, including the terminal heat -> result tick (`App:onStep` observes whenever
+   `Session.step` really stepped, not only while the session state is still "heat"), so a lap crossing, fall or decision on that
+   last tick counts.
 2. A fall, penalty or exclusion elsewhere in the same heat does not affect other riders (except a hand-over, above).
 3. A fall does not void the **heat** time (plan: only laps are affected), a time penalty does.
 

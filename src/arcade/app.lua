@@ -120,8 +120,11 @@ function App:newObserver()
   self.recorder:begin(self.obs, self.humans)
 end
 
+-- Called after EVERY actual simulation tick. Session.step moves the session to "result" before this hook runs, so the
+-- terminal heat -> result tick arrives with s.state == "result": the observer must see it too. `events` is nil exactly
+-- when Session.step did not step (the session was not in a heat), which is the only case that is not a tick.
 function App:onStep(events, s)
-  if self.obs and s.state == "heat" then self.obs:onEvents(events, s.heat) end
+  if self.obs and events ~= nil then self.obs:onEvents(events, s.heat) end
   if self.audio then
     for i = 1, #events do self.frameEvents[#self.frameEvents + 1] = events[i] end
   end

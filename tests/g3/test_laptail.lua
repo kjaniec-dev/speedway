@@ -7,6 +7,8 @@ local Actions = require("src.input.actions")
 local E = require("src.arcade.eligibility")
 local Tail = require("src.arcade.laptail")
 local Recorder = require("src.arcade.recorder")
+local App = require("src.arcade.app")
+local Game = require("src.game")
 local Records = require("src.store.records")
 local Memfs = require("src.store.memfs")
 local S = require("tests.store.support")
@@ -71,6 +73,10 @@ local function newRecorder(run, fs)
     ctx = function() return { demo = false, devUsed = false, handedOver = {}, humans = { [4] = true }, players = 1 } end })
   rec:begin(run.obs, { [4] = true })
   return rec, records
+end
+
+local function run_closing_ok(obs, slot, lap)
+  return obs.closing and obs.closing[slot] and obs.closing[slot].lap == lap
 end
 
 local function runToResult(run, limit)
@@ -267,6 +273,131 @@ return function(T)
       tail:close()
       if tail.want[1].state ~= "closed" then expect.eq(run.obs.closing, nil) end
       expect.truthy(tail.ticks <= Tail.LIMIT)
+    end)
+  end)
+
+  -- The terminal tick: Session.step moves the session to "result" BEFORE the step hook runs. These tests drive the REAL
+  -- Game:simStep (with Session.step inside) and the REAL App:onStep as its hook; only the LÖVE-bound parts of Game and App
+  -- (graphics, devices, effects, audio) are replaced by stubs.
+  describe("terminal tick: the observer sees every actual simulation tick", function()
+    -- Seed 1, humans 3 and 4 on the AI line; slot 3 lifts the throttle for 21 ticks 600 ticks into the race. Slot 3
+    -- then finishes third and slot 4 last, and the final lap of slot 3 is closed by the simulation ON THE TICK THAT ENDS
+    -- THE HEAT (found by search; the test asserts that, so a change in the simulation fails here and not silently).
+    local HUMANS = { 3, 4 }
+    local LIFT = 21
+
+    local function rig()
+      local s = Session.new({ profile = "arcade", heats = 1, seed = 1, humans = HUMANS })
+      local drivers = {}
+      for _, slot in ipairs(HUMANS) do drivers[slot] = S.aiAsHuman(s, slot) end
+      local game = setmetatable({ session = s, dev = false, hosted = true, acts = {},
+        effects = { tick = function() end } }, { __index = Game })
+      game.humanActions = function(self) return self.acts end
+      local app = setmetatable({ obs = E.observer(HUMANS), frameEvents = {}, game = game }, { __index = App })
+      game.stepHook = function(events, sess) app:onStep(events, sess) end
+      local r = { s = s, game = game, app = app, drivers = drivers, n = 0, t0 = nil }
+      function r.tick()
+        r.n = r.n + 1
+        local acts = {}
+        for _, slot in ipairs(HUMANS) do
+          local a = Racer.act(drivers[slot], s.heat, slot) or Actions.neutral()
+          if slot == 3 and s.heat.phase == "racing" then
+            r.t0 = r.t0 or r.n
+            if r.n >= r.t0 + 600 and r.n < r.t0 + 600 + LIFT then
+              a = { steer = a.steer, throttle = false, slide = false }
+            end
+          end
+          acts[slot] = a
+        end
+        game.acts = acts
+        local before = {}
+        for i, wr in ipairs(s.heat.world.riders) do before[i] = wr.laps.lapStart end
+        game:simStep()
+        r.last = acts
+        r.closedNow = {}
+        for i, wr in ipairs(s.heat.world.riders) do r.closedNow[i] = before[i] ~= wr.laps.lapStart end
+      end
+      return r
+    end
+
+    local function play(r)
+      repeat
+        r.tick()
+        if r.n > 120 * 60 * 6 then error("heat did not finish") end
+      until r.s.state ~= "heat"
+    end
+
+    it("the scenario really ends the heat on a tick that closes a watched rider's final lap", function()
+      local r = rig()
+      play(r)
+      local h = r.s.heat
+      expect.eq(r.s.state, "result")
+      expect.eq(h.result.outcome, "finished")
+      expect.eq(h.riders[4].finishOrder, 4, "slot 4 finishes last: its flag ends the heat")
+      expect.eq(h.riders[3].finishOrder, 3)
+      expect.truthy(r.closedNow[3], "slot 3 crosses the line on the terminal tick")
+      expect.eq(h.world.riders[3].laps.lap, h.laps)
+    end)
+
+    it("the observer is fed the terminal heat -> result tick: its last tick is the heat's last tick", function()
+      local r = rig()
+      play(r)
+      expect.eq(r.app.obs.lastTick, r.s.heat.world.tick)
+      expect.eq(r.app.obs.missed, false)
+    end)
+
+    it("a lap completed on the terminal tick is observed, clean and recorded", function()
+      local r = rig()
+      play(r)
+      local h = r.s.heat
+      local st = r.app.obs.riders[3]
+      expect.eq(st.seenLap, h.laps, "the final lap crossing was seen")
+      expect.eq(st.ok[h.laps], true, "and it counts as a clean lap")
+      local laps = E.lapRecords(h, 3, r.app.obs, { humans = { [3] = true, [4] = true }, players = 2 })
+      expect.eq(#laps, h.laps, "slot 3 has every lap of the heat, the terminal-tick one included")
+    end)
+
+    it("the hook runs after the session moved on to result and still gets the tick; a call that is no tick observes nothing", function()
+      local r = rig()
+      local seen = {}
+      local hook = r.game.stepHook
+      r.game.stepHook = function(events, sess)
+        seen[#seen + 1] = { state = sess.state, events = events }
+        hook(events, sess)
+      end
+      play(r)
+      local last = seen[#seen]
+      expect.eq(last.state, "result", "the hook runs after the session moved on to result")
+      expect.truthy(last.events ~= nil, "and still gets the tick's events")
+      -- a session that is NOT in a heat does not step: no events, nothing is observed
+      local tick = r.app.obs.lastTick
+      r.game:simStep()
+      expect.eq(r.app.obs.lastTick, tick, "a call without a tick (Session.step returned nothing) observes nothing")
+    end)
+
+    it("records are still submitted exactly once, closing lap of the last finisher included", function()
+      local r = rig()
+      play(r)
+      local s, h = r.s, r.s.heat
+      local records = Records.new({ fs = Memfs.new(), now = function() return 1700000000 end }):load()
+      local rec = Recorder.new({ records = records, stadiumId = s.track.def.id,
+        actionOf = function(slot) return r.last[slot] end,
+        ctx = function()
+          return { demo = false, devUsed = false, handedOver = {}, humans = { [3] = true, [4] = true }, players = 2 }
+        end })
+      rec:begin(r.app.obs, { [3] = true, [4] = true })
+      for _ = 1, 600 do rec:update(1 / 60, s, false) end
+      rec:flush(s)
+      rec:flush(s)
+      expect.eq(rec.submissions, 1)
+      expect.truthy(run_closing_ok(r.app.obs, 4, h.laps), "the last finisher's closing lap was measured")
+      local n3, n4 = 0, 0
+      for _, e in ipairs(E.collect(h, r.app.obs, rec.ctx())) do
+        if e.kind == "lap" and e.slot == 3 then n3 = n3 + 1 end
+        if e.kind == "lap" and e.slot == 4 then n4 = n4 + 1 end
+      end
+      expect.eq(n3, h.laps)
+      expect.eq(n4, h.laps)
     end)
   end)
 end

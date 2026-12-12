@@ -119,6 +119,8 @@ debounced (0.2 s). Not verified: Safari/Firefox, tab hidden, a physical gamepad,
 - Title track is sparse between bike passes (about 3.5 s); JOIN helmets and how-to icons are small at 512x384 (see `docs/g3/SCREENS.md`).
 - The closing lap of the last finisher is measured by stepping a copy of the rider for the few ticks (about 7) between the flag and
   the line, with the player's real controls (`docs/g3/RECORDS.md` section 6, item 1); a fall or no crossing within 2 s gives no lap.
+  It is a bounded counterfactual continuation using the player's post-finish inputs, not a visibly completed lap, and an early flush
+  (leaving the result screen, ending the session) can discard it.
 - Stadium signage still reads "SPEEDWAY '96" (decision D1: G4). Time Attack and Practice are not in G3 (D5).
 - No initials entry (D4). Difficulty does not partition records; profile does.
 - Physical controllers, real-hardware browser fps, native macOS performance: not verified.
@@ -137,8 +139,12 @@ Records and settings live in LÖVE's save folder for "speedway" (`~/Library/Appl
 development build (`love .`); the production package ignores them.
 
 **Closing-lap check (new):** in a 1-heat quick race, let the AI riders finish first and finish LAST yourself with your best lap on the
-final lap; open the RECORDS page: the BEST LAP table must show 4 laps from that heat (the last one included, no duplicates after
-replaying the same heat).
+final lap; open the RECORDS page. The BEST LAP table keeps only the top 5 over ALL heats, so an existing table does not necessarily
+show all four laps of the new heat. On a CLEAN records file (delete `records.dat` first) the table must show the 4 laps of that heat,
+the closing lap included (it is row 1 when it is the fastest). On an existing table, check only that the closing lap is there when
+its time ranks in the top 5 (in particular as row 1 when it beats every stored lap), and that replaying the same heat adds no
+duplicate of it. The closing lap is a counterfactual continuation measured with your post-finish controls, not a lap you visibly rode
+(`docs/g3/RECORDS.md` section 6, item 1); leaving the result screen at once can discard it.
 
 Anything not executed is reported as not verified. Physical controller acceptance counts only if items 2 and 6 are run on a pad.
 

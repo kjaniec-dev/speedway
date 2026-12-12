@@ -9,16 +9,18 @@ real-hardware browser behaviour are NOT claimed.
 
 | Item | Value |
 |---|---|
-| Final HEAD | see the PR head (the last commit of this branch); CI evidence below is for `2d48cf5` (all 14 jobs green: lint, luajit, lua51, love-tests, audio, smoke 1-9) |
+| Validated code HEAD | `7e3dd22564535167acc7cea2906aa5acf76a525a` (closing-lap fix). CI run **48959445363**: all 15 jobs green (lint, luajit, lua51, love-tests, audio, smoke 1-9). Commits after it change documentation only (the PR head shows the last one and its own CI run) |
+| Previous reviewed HEAD | `55830942` (CI run 48911609701), before the closing-lap fix |
 | Baseline | `main` e253dd8 (G2 closed, 256 tests) |
-| Tests | 556 on LuaJIT and Lua 5.1 and inside LÖVE (256 existing unchanged + 300 new) |
+| Tests | 571 on LuaJIT and Lua 5.1, 584 inside LÖVE (rendering tests included); the 256 existing tests are unchanged |
 | Package | `make release` -> `build/speedway-release.love` 13.2 MB; audio adds 7.26 MB zipped (budget 8 MB) |
 
 ## 2. Deterministic comparison against G2
 
 `docs/g2-determinism-trace.lua` (per-tick hash of World snapshot + actions + sim RNG over full AI competitions), 6 seeds x 2 profiles =
 12 competitions of 4 heats (about 29,500 ticks each), run on `b6edd78` (G2) and on the G3 tree: output byte-identical on LuaJIT and on
-Lua 5.1, and LuaJIT == Lua 5.1. G3 edits nothing in `src/sim`, `src/comp`, `src/core`, physics, rules, profiles or tracks. One edit in
+Lua 5.1, and LuaJIT == Lua 5.1 (re-run after the closing-lap fix; `git diff` of `src/sim src/comp src/core src/ai config tracks` against the
+previous reviewed HEAD is empty). G3 edits nothing in `src/sim`, `src/comp`, `src/core`, physics, rules, profiles or tracks. One edit in
 `src/ai/racer.lua` (a nil guard, section 6) changes nothing on paths that did not crash.
 
 ## 3. What was built
@@ -86,6 +88,16 @@ Production lockdown: `sh tools/release.sh && sh tools/release_check.sh` runs the
 - **AI crash on mid-race hand-over** (`Session.handOverToAI` after the start: `racer.lua` `ai.u` nil). Existing G1 code path (controller
   lost + Enter). Fixed with a guard that cannot change any previously working path (determinism section 2); regression test
   `tests/g3/test_handover.lua` crashes without the fix.
+- **Closing lap of the last finisher missing from the lap records** (independent review finding). The flag falls at the grid distance
+  and a lap closes at the start line about 7 ticks later; the last finisher ends the heat on the flag, so that lap was never timed.
+  Fixed without touching the simulation: `src/arcade/laptail.lua` steps a COPY of the rider after the heat with `World.step` and the
+  player's real controls (`Heat.resolveInput`, finishing phase) until `Laps.update` closes the lap (the same tick count the unchanged
+  simulation gives when a heat continues; no extrapolation, no `finishTime - lapStart`); `src/arcade/recorder.lua` submits each heat
+  exactly once. Evidence: `tests/g3/test_laptail.lua` (copy equals the real continuing heat to the tick; the real heat is untouched; a
+  human who finishes last with his best lap on the final lap gets it into the table; one `submitMany`; flush, demo, dev, hand-over,
+  penalty, exclusion, fall and no-crossing cases) and the real-app smoke `lastlap` (a held-back human finishes last: closing lap
+  measured, 4 of 4 laps recorded, one submission; with the fix disabled the same smoke fails with 3 of 4). Details and rejected
+  alternatives: `docs/g3/RECORDS.md` section 6, item 1.
 - Stadium rebuild on every demo look change (about 1 s on software GL): both looks are now built at boot and cached.
 
 ## 7. Browser feasibility (headless Chromium + SwiftShader; NOT real-hardware acceptance)
@@ -112,6 +124,21 @@ debounced (0.2 s). Not verified: Safari/Firefox, tab hidden, a physical gamepad,
 - Physical controllers, real-hardware browser fps, native macOS performance: not verified.
 
 ## 9. Native macOS acceptance checklist (one session)
+
+**Launch** (LÖVE 11.5 installed; from the repository root of the PR branch `g3-arcade-audio`):
+
+    git fetch origin && git checkout g3-arcade-audio && git pull --ff-only
+    love .                      # arcade mode, windowed 640x512 (the game opens in the title attract screen)
+    love . --fullscreen         # or press F11 / Alt+Enter in the window
+    make release && love build/speedway-release.love     # the production package (item 8); needs `zip`
+
+Records and settings live in LÖVE's save folder for "speedway" (`~/Library/Application Support/LOVE/speedway`). Delete `records.dat` and
+`settings.dat` there for a clean start. Developer options (`--dev --test --practice --humans=N --smoke=...`) exist only in the
+development build (`love .`); the production package ignores them.
+
+**Closing-lap check (new):** in a 1-heat quick race, let the AI riders finish first and finish LAST yourself with your best lap on the
+final lap; open the RECORDS page: the BEST LAP table must show 4 laps from that heat (the last one included, no duplicates after
+replaying the same heat).
 
 Anything not executed is reported as not verified. Physical controller acceptance counts only if items 2 and 6 are run on a pad.
 

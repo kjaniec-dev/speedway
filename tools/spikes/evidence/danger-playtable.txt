@@ -1,0 +1,49 @@
+# audio-spike web gesture=key autoplayFlag=false chrome=/opt/sbx-dev/browsers/chromium-1255/chrome-linux-arm64/chrome
+contexts: #0 AudioContext sr=44100 baseLatency=0.01
+  ctx#0 created +2321ms states: suspended@+2322ms -> running@+7049ms
+resume() calls: 1
+  +7036ms ctx0 before=suspended userActivation.isActive=true hasBeenActive=true -> running resolved +13ms
+harness gesture (key) at +7033ms
+navigator.userActivation.hasBeenActive first true at +7250ms; ctx states in the page poll (250 ms):   suspended  running
+API/UPDATE/LOAD errors: 0
+console errors: 2
+  exception thrown: TypeError: Cannot read properties of undefined (reading 'length'),TypeError: Cannot read properties of undefined (reading 'length')
+    at Object.stopSourceAudio (http://localhost:81
+  Cannot read properties of undefined (reading 'length')
+
+phase table (window = phase start+0.35 s .. end-0.1 s; blocks from the tap; step = max |x[n]-x[n-1]| on L; zr = longest zero run in samples):
+phase           dur  blocks(exp) maxGap  peakL  peakR  rmsL(dB) rmsR(dB)  step   zr  clk(ival s) | hb fps(min/avg) maxdt
+load_play        4.0    0( 77)     0ms  0.000  0.000    -inf    -inf  0.000     0    0(-) | 60/60 95ms
+gesture_mark     3.0   53( 55)    70ms  0.257  0.141   -25.9   -30.8  0.081   221    1(-) | 60/60 80ms
+danger           5.0   96( 98)   100ms  0.073  0.100   -35.1   -32.5  0.017   158    0(-) | - 
+
+same-phase crossfade (sine, rmsL per 2048-block during the 1 s fade; ideal constant 0.212 = -13.5 dB):
+
+spike log (non-heartbeat):
+  T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false
+  T=0.00 PERSIST write ok=true bytes=2076 ms=3.030 err=nil
+  T=0.00 PERSIST write100x1KB ms_total=25.725
+  T=0.00 PERSIST immediate_readback ok=true
+  T=0.00 args: --danger=playtable danger=playtable
+  T=0.00 LOAD static x6 ms=31.5
+  T=0.00 LOAD music static (30 s) ms=17.6
+  T=0.00 love 11.5.0.Mysterious Mysteries
+  T=0.00 first source isPlaying right after play (called in love.load)=true
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 VISIBLE false
+  T=0.00 FOCUS false
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=1.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=2.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=3.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=4.01 GESTURE_MARK harness gesture now
+  T=4.01 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=4.41 KEYPRESSED a
+  T=5.01 TELL around_gesture src1 tell=0.4807 isPlaying=true
+  T=6.01 TELL around_gesture src1 tell=0.1420 isPlaying=true
+  T=7.01 DANGER playtable: love.audio.play on two STOPPED sources
+
+heartbeats=3 fps min/avg/max = 60/60.0/60, worst maxdt 95 ms, frames>25ms total 3, frames>50ms total 2

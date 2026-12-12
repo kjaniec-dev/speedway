@@ -1,0 +1,17 @@
+[arcade] start: base seed 1797037695, development build, audio on
+[smoke] t=2.4 == round 1
+[smoke] t=2.9 state=attract page=title session=-
+[arcade] session demo: seats -, quick, seed 1797045615
+[smoke] t=7.1 state=join page=demo session=-
+[smoke] t=7.1 state=mode page=demo session=-
+[smoke] t=7.2 state=options page=demo session=-
+[arcade] session start: seats 1, quick, seed 1797053534
+[smoke] t=7.2 state=race page=demo session=heat
+[smoke] t=92.8 state=podium page=demo session=final
+[smoke] t=93.3 state=rematch page=demo session=final
+[arcade] session rematch: seats 1, quick, seed 1797061453
+[smoke] t=93.3 rematch seed 1813235006078 (first 1813227015807)
+[smoke] t=110.0 state=attract page=title session=-
+[smoke] t=110.0 round 1 resources: lua 4370 KB, audio sources created 192 (peak playing 25)
+[smoke] OK: arcade/audiorec, 16122 updates, sessions 1
+SMOKE OK

@@ -1,0 +1,15 @@
+Ogg Vorbis encoder availability (sandbox, 2026-12-11, aarch64 Linux)
+- binaries: oggenc, ffmpeg (system), sox, opusenc, lame, flac: none installed. Playwright ships
+  /opt/sbx-dev/browsers/ffmpeg-1013/ffmpeg-linux, built with --disable-everything + libvpx/png/webm only (no audio encoders).
+- python modules: none (pip list: gyp-next, packaging, pip, wheel).
+- system shared libraries ARE present (LOVE's decoder dependencies): libogg.so.0, libvorbis.so.0, libvorbisenc.so.2, libvorbisfile.so.3.
+  => tools/spikes/ogg_encode.py drives them through ctypes (stdlib only, nothing installed). On music.wav
+  (29.54 s, 22050 Hz mono, WAV = 1,302,690 bytes):
+     quality 0.1 ->  105,323 bytes (12.4x smaller)   decoded by LOVE 11.5: same 651,323 samples, SNR 25.6 dB vs the WAV, best lag 0
+     quality 0.3 ->  148,511 bytes (8.8x)            SNR 28.7 dB
+     quality 0.5 ->  205,787 bytes (6.3x)            SNR 31.9 dB
+  encode time 0.36 s per file; decode check: love tools/spikes/oggcheck <ogg> <wav>   (run under xvfb-run)
+- pip with network: `pip download --no-deps soundfile` fetched a manylinux aarch64 wheel (1.2 MB) into the scratch directory,
+  so PyPI is reachable; nothing was installed (not needed).
+- stock LOVE under xvfb without ALSOFT_CONF prints "Could not open device." (no sound device): love.audio is silent there;
+  use the wave driver (tools/spikes/capture_wave.sh).

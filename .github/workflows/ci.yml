@@ -3,10 +3,13 @@
 #   lint      luacheck
 #   luajit    tests + headless simulations (official LuaJIT, built once and cached)
 #   lua51     tests on PUC Lua 5.1
-#   smoke     the real LÖVE app under Xvfb, one quick-set scenario per matrix job (tools/smoke.sh part N);
+#   smoke     the real LÖVE app under Xvfb, one quick-set scenario per matrix job (1-6 race lifecycle, 7-9 arcade loop) (tools/smoke.sh part N);
 #             passes only on the "[smoke] OK" marker, and fails (never skips) if love / xvfb-run are missing
 #             (lint also runs tools/smoke_selftest.sh, which proves both rules)
-# The full smoke matrix (`make smoke FULL=1`, 24 runs) is not part of CI; run it before a release.
+#   love-tests  the whole test suite inside LÖVE under Xvfb (includes the rendering tests)
+#   audio     bake verification (+-1 LSB against the checked-in files) and real recordings of the game's audio
+#             (OpenAL Soft wave driver): a scripted heat and the arcade loop, analysed and uploaded as artifacts
+# The full smoke matrix (`make smoke FULL=1`) is not part of CI; run it before a release.
 name: CI
 
 on:
@@ -62,6 +65,8 @@ jobs:
           echo "$HOME/luajit/bin" >> "$GITHUB_PATH"
       - name: Tests (LuaJIT)
         run: luajit tests/run.lua
+      - name: Audio bake verification (checked-in files vs a fresh bake, +-1 LSB, manifest hashes)
+        run: luajit tools/audio/bake.lua verify all
       - name: Headless simulations
         run: |
           set -eo pipefail
@@ -85,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - name: Install LÖVE and Xvfb
@@ -94,3 +99,48 @@ jobs:
         env:
           SMOKE_REQUIRED: "1" # a missing love / xvfb-run is a failure here, never a silent skip
         run: sh tools/smoke.sh part ${{ matrix.part }}
+
+  love-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LÖVE and Xvfb
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq love xvfb zip
+      - name: Test suite inside LÖVE (rendering tests included)
+        run: xvfb-run -a love . --test
+      - name: Production package ignores every developer option
+        run: sh tools/release.sh && sh tools/release_check.sh
+
+  audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache LuaJIT
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/luajit
+          key: luajit-${{ env.LUAJIT_SHA }}-ubuntu-24.04
+      - name: Build LuaJIT
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$RUNNER_TEMP/luajit-src"
+          cd "$RUNNER_TEMP/luajit-src"
+          git fetch -q --depth 1 https://github.com/LuaJIT/LuaJIT.git "$LUAJIT_SHA"
+          git checkout -q FETCH_HEAD
+          make -j"$(nproc)" PREFIX="$HOME/luajit" >/dev/null
+          make install PREFIX="$HOME/luajit" >/dev/null
+      - name: Put LuaJIT on PATH
+        run: echo "$HOME/luajit/bin" >> "$GITHUB_PATH"
+      - name: Install LÖVE and Xvfb
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq love xvfb
+      - name: Record the real audio path (scripted heat) and analyse it
+        run: sh tools/audio/capture/run.sh heat build/audiocap_heat.wav
+      - name: Record the real arcade loop and analyse it
+        run: sh tools/audio/capture/arcade.sh build/audiocap_arcade.wav 0.4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-captures
+          path: build/audiocap_*.wav

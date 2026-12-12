@@ -1,0 +1,487 @@
+-- The inactivity and abandonment policy (plan 3.1): seat idle in a heat, hand-over to the AI, abandonment, controller
+-- lost recovery without a keyboard, focus loss, record eligibility flags. Fake clock = the rig's dt.
+local Rig = require("tests.arcade.rig")
+
+local function last(list) return list[#list] end
+
+local function seatsJoined(m)
+  local out = {}
+  for slot = 1, 4 do if m.seats[slot].joined then out[#out + 1] = slot end end
+  return table.concat(out, ",")
+end
+
+-- boot, join the given slots (host = lowest), MODE, OPTIONS, START
+local function startRace(r, slots, usePads)
+  if usePads then for _, s in ipairs(slots) do r:plug(s) end end
+  r:run(1.0)
+  for _, s in ipairs(slots) do r:tap(s, "a") end
+  local host = math.huge
+  for _, s in ipairs(slots) do host = math.min(host, s) end
+  r:tap(host, "a")
+  r:tap(host, "a")
+  r:tap(host, "a")
+  assert(r.m.state == "race", "race did not start: " .. r.m.state)
+  return r
+end
+
+local function racing(r)
+  return r:runUntil(function(x) return x.sess and x.sess.phase == "racing" end, 10)
+end
+
+local function newRig(o)
+  o = o or {}
+  o.heatRacing = o.heatRacing or 1000
+  o.setup = o.setup or { competition = "quick" }
+  return Rig.new(o)
+end
+
+return function(T)
+  local describe, it, expect = T.describe, T.it, T.expect
+
+  describe("arcade policy: seat idle in a heat", function()
+    it("neutral controls while racing: warn at 20 s, hand over to the AI at 30 s, no humans left abandons at once", function()
+      local r = startRace(newRig(), { 1 })
+      expect.truthy(racing(r))
+      local t0 = r.time
+      r:run(19.0)
+      expect.eq(r.m.seats[1].idleWarn, false)
+      expect.eq(r.m.overlay, nil)
+      r:run(2.0)
+      expect.truthy(type(r.m.seats[1].idleWarn) == "number")
+      expect.eq(r.m.overlay.kind, "seat_idle")
+      expect.eq(r.m.overlay.slot, 1)
+      expect.between(r.m.overlay.remaining, 8.5, 9.5)
+      r:run(8.0)
+      expect.eq(#r:cmds("handOver"), 0)
+      r:run(2.0)
+      local ho = r:cmds("handOver")[1]
+      expect.eq(ho.slot, 1)
+      expect.eq(ho.reason, "idle")
+      expect.between(r.time - t0, 29.9, 33)
+      -- nobody left: abandon at once, no results screens, no records
+      local es = last(r:cmds("endSession"))
+      expect.eq(es.reason, "abandon")
+      expect.eq(es.noRecords, true)
+      expect.eq(es.ineligible, true)
+      expect.eq(r.m.state, "attract")
+      expect.eq(seatsJoined(r.m), "")
+      expect.eq(r.sess, nil)
+    end)
+
+    it("the clock runs only while the heat is racing: the grid, ready and tape phases do not count", function()
+      local r = startRace(newRig(), { 1 })
+      r:run(1.0)
+      expect.eq(r.sess.phase, "grid")
+      r.sess.phase = "ready" -- freeze the scripted heat in a pre-start phase for a long time
+      r.sess.t = -1000
+      r:run(60.0, 0.1)
+      expect.eq(r.m.state, "race")
+      expect.eq(r.m.seats[1].idleWarn, false)
+      expect.eq(#r:cmds("handOver"), 0)
+    end)
+
+    it("a held throttle is never idle: A held for minutes (also past the stuck time), or only a direction, or B", function()
+      for _, ctl in ipairs({ "a", "left", "b" }) do
+        local r = startRace(newRig(), { 1 })
+        expect.truthy(racing(r))
+        r:release(1, "a")
+        r:frame()
+        r:press(1, ctl)
+        r:run(300.0, 0.1)
+        expect.eq(r.m.state, "race", ctl)
+        expect.eq(#r:cmds("handOver"), 0, ctl)
+        expect.eq(r.m.seats[1].idleWarn, false, ctl)
+        expect.eq(r.m.session.ineligible, false, ctl)
+      end
+    end)
+
+    it("a rider who holds A through the whole start and lap (no new edge for the whole heat) is not idle", function()
+      local r = newRig()
+      r:run(1.0)
+      r:tap(1, "a")
+      r:tap(1, "a")
+      r:tap(1, "a")
+      r:press(1, "a") -- START pressed and never let go
+      r:frame()
+      expect.eq(r.m.state, "race")
+      r:run(200.0, 0.1)
+      expect.eq(r.m.state, "race")
+      expect.eq(#r:cmds("handOver"), 0)
+    end)
+
+    it("any activity restarts the idle clock, and clears the warning", function()
+      local r = startRace(newRig(), { 1 })
+      expect.truthy(racing(r))
+      r:run(25.0)
+      expect.truthy(r.m.overlay and r.m.overlay.kind == "seat_idle")
+      r:tap(1, "a")
+      expect.eq(r.m.seats[1].idleWarn, false)
+      expect.eq(r.m.overlay, nil)
+      r:run(25.0)
+      expect.eq(#r:cmds("handOver"), 0)
+      r:run(6.0)
+      expect.eq(#r:cmds("handOver"), 1)
+    end)
+
+    it("two humans: the idle seat goes to the AI at 30 s, the other keeps racing; that seat and the session lose eligibility", function()
+      local r = startRace(newRig(), { 1, 2 })
+      expect.truthy(racing(r))
+      r:press(2, "a")
+      r:run(31.0, 0.1)
+      local ho = r:cmds("handOver")
+      expect.eq(#ho, 1)
+      expect.eq(ho[1].slot, 1)
+      expect.eq(seatsJoined(r.m), "2")
+      expect.eq(r.m.host, 2)
+      expect.eq(r.m.session.handedOver[1], true)
+      expect.eq(r.m.session.handedOver[2], nil)
+      expect.eq(r.m.session.ineligible, true)
+      expect.eq(r.m.session.live, true)
+      expect.eq(r.m.notice.text, "SEAT 1 TO AI")
+      r:run(200.0, 0.1)
+      expect.eq(r.m.state, "race", "the active seat is never interrupted")
+      expect.eq(#r:cmds("handOver"), 1)
+      expect.eq(#r:cmds("endSession"), 0)
+    end)
+
+    it("the idle time carries over between heats (results and standings screens do not count and do not reset it)", function()
+      local r = startRace(newRig({ heatRacing = 20, setup = { competition = "custom", heats = 3 } }), { 1, 2 })
+      r:press(2, "a")
+      expect.truthy(racing(r))
+      r:run(21.0, 0.1) -- 20 s neutral for seat 1: warn level, heat 1 over
+      expect.eq(r.m.race.state, "result")
+      expect.truthy(r.m.seats[1].idleWarn)
+      r:run(36.0, 0.1) -- result 20 s + standings 15 s auto-continue
+      expect.eq(r.m.race.state, "heat")
+      expect.eq(#r:cmds("handOver"), 0, "screens do not count")
+      expect.truthy(racing(r))
+      r:run(9.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 0)
+      r:run(2.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 1, "10 s of racing in heat 2 completed the 30 s")
+    end)
+
+    it("a handed-over seat cannot continue screens or confirm a rematch (it is AI now)", function()
+      local r = startRace(newRig({ heatRacing = 40, setup = { competition = "quick" } }), { 1, 2 })
+      r:press(2, "a")
+      expect.truthy(r:runUntil(function(x) return x.m.race.state == "result" end, 60, 0.1))
+      expect.eq(seatsJoined(r.m), "2")
+      r:release(2, "a")
+      r:run(1.0)
+      r:tap(1, "a")
+      expect.eq(#r:cmds("advance"), 0)
+      r:tap(2, "a")
+      expect.eq(#r:cmds("advance"), 1)
+    end)
+
+    it("the dev-used flag of the integrator is sticky on the session", function()
+      local r = startRace(newRig(), { 1 })
+      expect.eq(r.m.session.devUsed, false)
+      r.devUsed = true
+      r:frame()
+      r.devUsed = false
+      r:frame()
+      expect.eq(r.m.session.devUsed, true)
+    end)
+  end)
+
+  describe("arcade policy: controller lost", function()
+    local function twoPads()
+      local r = startRace(newRig(), { 1, 2 }, true)
+      expect.truthy(racing(r))
+      return r
+    end
+
+    it("pauses, shows the controller-only recovery, and resumes by itself on replug (no keyboard, no press)", function()
+      local r = twoPads()
+      r:unplug(1)
+      r:frame()
+      expect.truthy(r.m.paused)
+      expect.eq(r.m.overlay.kind, "controller_lost")
+      expect.eq(r.m.overlay.slots[1], 1)
+      expect.eq(r.m.overlay.canHandOver, true)
+      expect.between(r.m.overlay.remaining, 29, 30.1)
+      local tick = r.sess.t
+      r:run(10.0, 0.1)
+      expect.eq(r.sess.t, tick, "the heat is paused")
+      expect.between(r.m.overlay.remaining, 19, 20.2)
+      local before = #r:cmds("requireRelease")
+      r:replug(1)
+      r:frame()
+      expect.eq(r.m.overlay, nil)
+      expect.eq(r.m.paused, false)
+      expect.eq(#r:cmds("handOver"), 0)
+      expect.eq(#r:cmds("requireRelease"), before, "racing: nothing is latched, a rider keeps the throttle")
+      expect.eq(seatsJoined(r.m), "1,2")
+    end)
+
+    it("a pause that ends before the tape rises re-arms the gameplay latch", function()
+      local r = startRace(newRig(), { 1, 2 }, true)
+      r:run(0.5)
+      expect.eq(r.sess.phase, "grid")
+      r:unplug(2)
+      r:run(0.5)
+      local before = #r:cmds("requireRelease")
+      r:replug(2)
+      r:frame()
+      expect.eq(#r:cmds("requireRelease"), before + 1)
+      expect.eq(r.m.paused, false)
+    end)
+
+    it("another seat holding B for 3 s hands the lost seat to the AI (it must be a fresh hold)", function()
+      local r = twoPads()
+      r:press(2, "b") -- already holding B when the pad of seat 1 is lost
+      r:frame()
+      r:unplug(1)
+      r:run(5.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 0, "a B held since before the pause is not a deliberate request")
+      r:release(2, "b")
+      r:run(0.2, 0.1)
+      r:press(2, "b")
+      r:run(2.5, 0.1)
+      expect.eq(#r:cmds("handOver"), 0)
+      expect.truthy(r.m.paused)
+      r:run(0.8, 0.1)
+      local ho = r:cmds("handOver")
+      expect.eq(#ho, 1)
+      expect.eq(ho[1].slot, 1)
+      expect.eq(ho[1].reason, "lost")
+      expect.eq(seatsJoined(r.m), "2")
+      expect.eq(r.m.paused, false)
+      expect.eq(r.m.overlay, nil)
+      expect.eq(r.m.session.handedOver[1], true)
+      expect.eq(r.m.session.ineligible, true)
+      expect.eq(r.m.state, "race")
+    end)
+
+    it("the dev / operator keyboard shortcut (ctx.handOverLost) hands the lost seats over at once, but is never needed", function()
+      local r = twoPads()
+      r:unplug(1)
+      r:run(1.0)
+      expect.eq(#r:cmds("handOver"), 0)
+      local ctx = { focused = true, padsLost = { 1 }, race = { state = "heat", phase = "racing" }, handOverLost = true,
+        active = {}, held = {} }
+      local cmds = require("src.arcade.machine").update(r.m, 0.016, {}, ctx)
+      expect.eq(cmds[1].cmd, "handOver")
+      expect.eq(cmds[1].slot, 1)
+    end)
+
+    it("the lost seat itself cannot hand itself over, and a short B does not", function()
+      local r = twoPads()
+      r:unplug(1)
+      r:press(1, "b") -- keyboard B of the lost seat
+      r:run(5.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 0)
+      r:release(1, "b")
+      r:press(2, "b")
+      r:run(2.0, 0.1)
+      r:release(2, "b")
+      r:run(5.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 0, "B was let go before 3 s")
+      expect.truthy(r.m.paused)
+    end)
+
+    it("nobody answers: automatic hand-over after 30 s, the other human carries on", function()
+      local r = twoPads()
+      r:unplug(1)
+      r:run(29.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 0)
+      r:run(2.0, 0.1)
+      local ho = r:cmds("handOver")
+      expect.eq(#ho, 1)
+      expect.eq(ho[1].reason, "lost")
+      expect.eq(r.m.state, "race")
+      expect.eq(r.m.paused, false)
+      -- the lost pad coming back later does not give the seat back
+      r:replug(1)
+      r:run(1.0)
+      expect.eq(seatsJoined(r.m), "2")
+    end)
+
+    it("the only human loses the pad: 30 s, hand over, then abandon (no results, no records)", function()
+      local r = startRace(newRig(), { 1 }, true)
+      expect.truthy(racing(r))
+      r:unplug(1)
+      r:frame()
+      expect.eq(r.m.overlay.canHandOver, false)
+      r:run(31.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 1)
+      local es = last(r:cmds("endSession"))
+      expect.eq(es.reason, "abandon")
+      expect.eq(es.noRecords, true)
+      expect.eq(r.m.state, "attract")
+      expect.eq(r.m.overlay, nil)
+    end)
+
+    it("both seats lost: they go together; replugging one of them keeps the other waiting", function()
+      local r = twoPads()
+      r:unplug(1)
+      r:unplug(2)
+      r:frame()
+      expect.eq(#r.m.overlay.slots, 2)
+      expect.eq(r.m.overlay.canHandOver, false)
+      r:replug(2)
+      r:frame()
+      expect.eq(r.m.overlay.kind, "controller_lost")
+      expect.eq(#r.m.overlay.slots, 1)
+      expect.truthy(r.m.paused)
+      r:replug(1)
+      r:frame()
+      expect.eq(r.m.overlay, nil)
+    end)
+
+    it("idle accounting stops while paused: a pause of 25 s does not hand the other seat to the AI", function()
+      local r = twoPads()
+      r:run(10.0, 0.1) -- both idle for 10 s
+      r:unplug(1)
+      r:run(25.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 0)
+      r:replug(1)
+      r:run(15.0, 0.1) -- 10 + 15 = 25 < 30
+      expect.eq(#r:cmds("handOver"), 0)
+      r:run(6.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 2)
+    end)
+  end)
+
+  describe("arcade policy: focus", function()
+    it("a heat pauses; after the window is back it waits for a fresh press; the press resumes", function()
+      local r = startRace(newRig(), { 1 })
+      expect.truthy(racing(r))
+      r.focused = false
+      r:frame()
+      expect.truthy(r.m.paused)
+      expect.eq(r.m.overlay.kind, "focus")
+      expect.between(r.m.overlay.remaining, 59, 60.1)
+      r:run(20.0, 0.1)
+      expect.between(r.m.overlay.remaining, 39, 41)
+      r.focused = true
+      r:press(1, "a") -- held while the window comes back: disarmed, not a press
+      r:run(1.0)
+      expect.truthy(r.m.paused)
+      expect.eq(r.m.overlay.kind, "focus")
+      r:release(1, "a")
+      r:run(0.2)
+      expect.truthy(r.m.paused, "a release is not a resume")
+      r:tap(1, "a")
+      expect.eq(r.m.paused, false)
+      expect.eq(r.m.overlay, nil)
+      expect.eq(r.m.state, "race")
+    end)
+
+    it("resuming before the tape rises re-arms the gameplay latch", function()
+      local r = startRace(newRig(), { 1 })
+      r:run(0.3)
+      expect.eq(r.sess.phase, "grid")
+      r.focused = false
+      r:run(1.0)
+      r.focused = true
+      r:frame()
+      local before = #r:cmds("requireRelease")
+      r:tap(1, "b")
+      expect.eq(#r:cmds("requireRelease"), before + 1)
+    end)
+
+    it("the idle clock freezes while unfocused", function()
+      local r = startRace(newRig(), { 1 })
+      expect.truthy(racing(r))
+      r:run(25.0, 0.1)
+      r.focused = false
+      r:run(40.0, 0.1)
+      r.focused = true
+      r:frame()
+      r:tap(1, "a") -- resume (this press is also activity)
+      r:run(5.0, 0.1)
+      expect.eq(#r:cmds("handOver"), 0)
+    end)
+
+    it("60 s without focus abandon the race to ATTRACT, no records", function()
+      local r = startRace(newRig(), { 1 })
+      expect.truthy(racing(r))
+      r.focused = false
+      r:run(59.0, 0.5)
+      expect.eq(r.m.state, "race")
+      r:run(2.0, 0.5)
+      expect.eq(r.m.state, "attract")
+      local es = last(r:cmds("endSession"))
+      expect.eq(es.reason, "abandon")
+      expect.eq(es.noRecords, true)
+      expect.eq(r.m.overlay.kind, "focus", "the overlay stays while the window has no focus")
+      -- and it does not loop
+      r:run(30.0, 0.5)
+      expect.eq(#r:cmds("endSession"), 1)
+    end)
+
+    it("waiting for the press after the window is back counts toward the 60 s too", function()
+      local r = startRace(newRig(), { 1 })
+      expect.truthy(racing(r))
+      r.focused = false
+      r:run(30.0, 0.5)
+      r.focused = true
+      r:run(31.0, 0.5)
+      expect.eq(r.m.state, "attract")
+    end)
+
+    it("menus freeze while unfocused and the machine leaves for ATTRACT after 60 s", function()
+      local r = Rig.new()
+      r:run(1.0)
+      r:tap(1, "a")
+      r:tap(1, "a")
+      expect.eq(r.m.state, "mode")
+      r:run(20.0, 0.5)
+      r.focused = false
+      r:run(30.0, 0.5)
+      r.focused = true
+      r:run(5.0, 0.5)
+      expect.eq(r.m.state, "mode", "the idle clock did not run while unfocused")
+      expect.eq(r.m.overlay, nil)
+      r.focused = false
+      r:run(61.0, 0.5)
+      expect.eq(r.m.state, "attract")
+    end)
+
+    it("the attract demo pauses while unfocused", function()
+      local r = Rig.new()
+      r:run(1.0)
+      expect.truthy(r:runUntil(function(x) return x.m.page == "demo" end, 15, 0.05))
+      r:run(2.0)
+      local t = r.m.demo.t
+      r.focused = false
+      r:run(10.0, 0.5)
+      expect.eq(r.m.demo.t, t)
+      expect.truthy(r.m.paused)
+      expect.eq(r.m.overlay.kind, "focus")
+      r.focused = true
+      r:frame()
+      expect.eq(r.m.paused, false)
+      expect.eq(r.m.overlay, nil)
+    end)
+  end)
+
+  describe("arcade policy: records eligibility flags", function()
+    it("a clean session is eligible; the demo is not", function()
+      local r = startRace(newRig(), { 1 })
+      expect.eq(r.m.session.noRecords, false)
+      expect.eq(r.m.session.ineligible, false)
+      expect.eq(r.m.session.abandoned, false)
+      expect.eq(r.m.session.demo, false)
+      local d = Rig.new()
+      d:run(1.0)
+      expect.truthy(d:runUntil(function(x) return x.m.page == "demo" end, 15, 0.05))
+      expect.eq(d.m.session.noRecords, true)
+      expect.eq(d.m.session.demo, true)
+    end)
+
+    it("every endSession that abandons carries noRecords, whatever the cause (idle, lost pad, focus)", function()
+      local causes = {}
+      local r = startRace(newRig(), { 1 })
+      racing(r)
+      r:run(40.0, 0.1)
+      causes[#causes + 1] = last(r:cmds("endSession"))
+      for _, es in ipairs(causes) do
+        expect.eq(es.noRecords, true)
+        expect.eq(es.reason, "abandon")
+      end
+    end)
+  end)
+end

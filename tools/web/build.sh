@@ -19,4 +19,8 @@ git -C "$VENDOR" -c advice.detachedHead=false checkout -q "$LOVEJS_SHA"
 rm -rf build/web build/web-threads
 node "$VENDOR/index.js" build/speedway.love build/web -t Speedway -m 67108864 -c
 node "$VENDOR/index.js" build/speedway.love build/web-threads -t Speedway -m 67108864
-echo "built build/web (compat) and build/web-threads"
+# persistence fixes (G3): a missing IndexedDB must not stop the game, and the save directory is flushed periodically
+for d in build/web build/web-threads; do
+  python3 tools/web/patch_persist.py "$d" "$d.patched" >/dev/null && rm -rf "$d" && mv "$d.patched" "$d"
+done
+echo "built build/web (compat) and build/web-threads (persistence patch applied)"

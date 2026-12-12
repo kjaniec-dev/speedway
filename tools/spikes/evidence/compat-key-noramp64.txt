@@ -1,0 +1,190 @@
+# audio-spike web gesture=key autoplayFlag=false chrome=/opt/sbx-dev/browsers/chromium-1255/chrome-linux-arm64/chrome
+contexts: #0 AudioContext sr=44100 baseLatency=0.01
+  ctx#0 created +1593ms states: suspended@+1594ms -> running@+10455ms
+resume() calls: 1
+  +10439ms ctx0 before=suspended userActivation.isActive=true hasBeenActive=true -> running resolved +15ms
+harness gesture (key) at +10437ms
+navigator.userActivation.hasBeenActive first true at +10502ms; ctx states in the page poll (250 ms):   suspended  running
+API/UPDATE/LOAD errors: 0
+console errors: 0
+
+phase table (window = phase start+0.35 s .. end-0.1 s; blocks from the tap; step = max |x[n]-x[n-1]| on L; zr = longest zero run in samples):
+phase           dur  blocks(exp) maxGap  peakL  peakR  rmsL(dB) rmsR(dB)  step   zr  clk(ival s) | hb fps(min/avg) maxdt
+load_play        8.0    0(163)     0ms  0.000  0.000    -inf    -inf  0.000     0    0(-) | 60/60 78ms
+gesture_mark     5.0   97( 98)    59ms  0.205  0.229   -30.1   -29.3  0.074   239    1(-) | 57/59 66ms
+four_loops       6.0  118(120)   120ms  0.537  0.616   -21.3   -20.1  0.179     3  122(0.014) | 57/59 83ms
+seekE_probe      8.0  157(163)   178ms  0.886  0.830   -15.4   -16.9  0.334     2  291(0.021) | 49/57 130ms
+seekE_stats      1.0   12( 12)    51ms  0.560  0.444   -17.0   -19.2  0.092     1   22(0.021) | 56/56 86ms
+ramp24           9.0  179(184)   205ms  2.138  2.085    -8.6    -8.8  0.346     2  590(0.010) | 57/59 117ms
+ramp32           9.0  183(184)   110ms  2.940  2.919    -2.7    -2.7  0.400     1  840(0.010) | 59/60 44ms
+stop_all         2.0   33( 34)    52ms  0.000  0.000    -inf    -inf  0.000 82944    0(-) | 60/60 90ms
+sine_steady      4.0   77( 77)    53ms  0.212  0.212   -16.5   -16.5  0.082     1    1(-) | 57/59 70ms
+sine_pitch       4.1   77( 78)    52ms  0.212  0.212   -16.5   -16.5  0.406     1    1(-) | 56/58 88ms
+sine_volume      4.0   71( 77)   142ms  0.212  0.212   -20.4   -20.4  0.045  1669    0(-) | 57/59 98ms
+sine_stop        1.0   12( 12)    52ms  0.000  0.000    -inf    -inf  0.000 39040    0(-) | - 
+pan_left         2.0   34( 34)    51ms  0.529  0.219   -18.1   -25.8  0.086   125   44(0.030) | 60/60 34ms
+pan_center       2.0   34( 34)    57ms  0.405  0.405   -20.5   -20.5  0.066   125   11(0.145) | 60/60 23ms
+pan_right        2.0   33( 34)    51ms  0.219  0.529   -25.9   -18.2  0.036   125    0(-) | 60/60 22ms
+pan_hard_right   2.0   34( 33)    52ms  0.000  0.572  -341.8   -17.5  0.000 84096    0(-) | 60/60 153ms
+pan_wide_left    2.0   33( 34)    79ms  0.566  0.083   -17.6   -34.3  0.093   125   45(0.030) | 60/60 31ms
+pan_sweep        3.0   53( 55)    93ms  0.544  0.521   -20.9   -20.2  0.083   125   23(0.032) | 60/60 69ms
+pan_stop         1.0   11( 12)    76ms  0.000  0.000    -inf    -inf  0.000 37888    0(-) | - 
+seekL_probe      8.0  162(163)    67ms  0.604  0.604   -20.5   -20.5  0.112   177    9(0.718) | 59/60 65ms
+seekL_stats      1.0   12( 12)    51ms  0.000  0.000    -inf    -inf  0.000 39040    0(-) | 60/60 20ms
+xfade           14.0  284(292)   180ms  0.212  0.212   -16.6   -16.6  0.255   128    2(6.592) | 53/59 152ms
+xfade_stop       1.0   12( 12)    51ms  0.000  0.000    -inf    -inf  0.000 39552    0(-) | - 
+pause_resume     6.0  116(120)    94ms  0.667  0.667   -17.6   -17.6  0.315    89  239(0.020) | 59/60 68ms
+pause_stop       1.0   11( 12)    51ms  0.000  0.000    -inf    -inf  0.000 38144    0(-) | 60/60 34ms
+oneshots_music   9.0  184(184)    53ms  0.588  0.588   -19.6   -19.6  0.065  1019    4(0.269) | 60/60 30ms
+bulk_pause       4.0   76( 76)    82ms  0.362  0.362   -23.2   -23.2  0.043    89    0(-) | 60/60 23ms
+bulk_individual  3.0   56( 55)    53ms  0.273  0.273   -26.9   -26.9  0.031  1019    0(-) | 59/60 42ms
+danger           6.0  113(120)   189ms  0.273  0.273   -26.9   -26.9  0.031  1019    0(-) | 60/60 154ms
+end              5.0   35( 98)    54ms  0.000  0.000    -inf    -inf  0.000 86272    0(-) | 13/49 1643ms
+
+same-phase crossfade (sine, rmsL per 2048-block during the 1 s fade; ideal constant 0.212 = -13.5 dB):
+  round 1: blocks=17 min=-16.5 dB max=-16.5 dB  dip=-0.0 dB
+  round 2: blocks=18 min=-17.5 dB max=-16.8 dB  dip=-0.7 dB
+  round 3: blocks=16 min=-17.8 dB max=-16.9 dB  dip=-0.9 dB
+  round 4: blocks=15 min=-16.5 dB max=-16.5 dB  dip=-0.0 dB
+  round 5: blocks=18 min=-16.5 dB max=-16.5 dB  dip=-0.0 dB
+  round 6: blocks=17 min=-16.6 dB max=-16.5 dB  dip=-0.1 dB
+
+spike log (non-heartbeat):
+  T=0.00 PERSIST save_dir=/home/web_user/love/speedway-audiospike identity=speedway-audiospike existed=false
+  T=0.00 PERSIST write ok=true bytes=2076 ms=1.040 err=nil
+  T=0.00 PERSIST write100x1KB ms_total=7.180
+  T=0.00 PERSIST immediate_readback ok=true
+  T=0.00 args: --skip=ramp64 danger=nil
+  T=0.00 LOAD static x6 ms=7.2
+  T=0.00 LOAD music static (30 s) ms=11.2
+  T=0.00 love 11.5.0.Mysterious Mysteries
+  T=0.00 first source isPlaying right after play (called in love.load)=true
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.00 VISIBLE false
+  T=0.00 FOCUS false
+  T=0.00 FOCUS true
+  T=0.00 VISIBLE true
+  T=0.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=1.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=2.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=3.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=4.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=5.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=6.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=7.01 TELL before_gesture src1 tell=0.0000 isPlaying=true
+  T=8.01 GESTURE_MARK harness gesture now
+  T=8.01 TELL around_gesture src1 tell=0.0000 isPlaying=true
+  T=8.41 KEYPRESSED a
+  T=9.02 TELL around_gesture src1 tell=0.6363 isPlaying=true
+  T=10.02 TELL around_gesture src1 tell=0.2719 isPlaying=true
+  T=11.02 TELL around_gesture src1 tell=0.5577 isPlaying=true
+  T=12.01 TELL around_gesture src1 tell=0.3184 isPlaying=true
+  T=13.02 playing=4 of 4
+  T=13.02 TELL four_loops src1 tell=0.6808 isPlaying=true
+  T=14.04 playing=4 of 4
+  T=14.04 TELL four_loops src1 tell=0.7249 isPlaying=true
+  T=15.04 playing=4 of 4
+  T=15.04 TELL four_loops src1 tell=0.4939 isPlaying=true
+  T=16.04 playing=4 of 4
+  T=16.04 TELL four_loops src1 tell=0.2304 isPlaying=true
+  T=17.02 playing=4 of 4
+  T=17.02 TELL four_loops src1 tell=0.5001 isPlaying=true
+  T=18.04 playing=4 of 4
+  T=18.04 TELL four_loops src1 tell=0.4046 isPlaying=true
+  T=19.02 seekE duration=0.8000 active=5
+  T=19.52 SEEK seekE before/clone-of-playing asked=0.4992 immediately a=0.4992 b=0.4992
+  T=19.63 SEEK seekE before/clone-of-playing +100ms a=0.5979 b=0.5979 phase_diff_ms=0.0
+  T=20.34 SEEK seekE before/clone-of-base asked=0.5177 immediately a=0.5177 b=0.5176
+  T=20.46 SEEK seekE before/clone-of-base +100ms a=0.6396 b=0.6395 phase_diff_ms=0.0
+  T=21.16 SEEK seekE after/clone-of-playing asked=0.5333 immediately a=0.5391 b=0.5333
+  T=21.26 SEEK seekE after/clone-of-playing +100ms a=0.6378 b=0.6320 phase_diff_ms=5.8
+  T=21.97 SEEK seekE after/clone-of-base asked=0.5489 immediately a=0.5489 b=0.5489
+  T=22.09 SEEK seekE after/clone-of-base +100ms a=0.6679 b=0.6679 phase_diff_ms=0.0
+  T=22.79 SEEK seekE before/clone-of-playing asked=0.5703 immediately a=0.5703 b=0.5703
+  T=22.91 SEEK seekE before/clone-of-playing +100ms a=0.6893 b=0.6893 phase_diff_ms=0.0
+  T=23.65 SEEK seekE before/clone-of-base asked=0.3885 immediately a=0.3885 b=0.3885
+  T=23.76 SEEK seekE before/clone-of-base +100ms a=0.5191 b=0.5191 phase_diff_ms=0.0
+  T=24.46 SEEK seekE after/clone-of-playing asked=0.3577 immediately a=0.3693 b=0.3576
+  T=24.56 SEEK seekE after/clone-of-playing +100ms a=0.4680 b=0.4563 phase_diff_ms=11.7
+  T=25.26 SEEK seekE after/clone-of-base asked=0.3675 immediately a=0.3675 b=0.3674
+  T=25.37 SEEK seekE after/clone-of-base +100ms a=0.4778 b=0.4778 phase_diff_ms=0.0
+  T=27.04 TELL granularity: 470 frames, 460 value changes, min step 0.0087 s, max step 0.0813 s
+  T=28.04 n_sources=5 isPlaying=5 active=5
+  T=29.06 n_sources=7 isPlaying=7 active=7
+  T=30.06 n_sources=9 isPlaying=9 active=9
+  T=31.04 n_sources=11 isPlaying=11 active=11
+  T=32.06 n_sources=14 isPlaying=14 active=14
+  T=33.04 n_sources=16 isPlaying=16 active=16
+  T=34.04 n_sources=19 isPlaying=19 active=19
+  T=35.06 n_sources=21 isPlaying=21 active=21
+  T=36.04 n_sources=24 isPlaying=24 active=24
+  T=37.04 n_sources=25 isPlaying=25 active=25
+  T=38.04 n_sources=27 isPlaying=27 active=27
+  T=39.04 n_sources=29 isPlaying=29 active=29
+  T=40.06 n_sources=32 isPlaying=32 active=32
+  T=41.04 n_sources=32 isPlaying=32 active=32
+  T=42.06 n_sources=32 isPlaying=32 active=32
+  T=43.06 n_sources=32 isPlaying=32 active=32
+  T=44.06 n_sources=32 isPlaying=32 active=32
+  T=45.05 n_sources=32 isPlaying=32 active=32
+  T=46.06 stopped all; isPlaying=0 active=0
+  T=61.17 setPosition on mono source ok=true
+  T=75.25 seekL duration=0.8000 active=1
+  T=75.77 SEEK seekL before/clone-of-playing asked=0.5108 immediately a=0.5108 b=0.5107
+  T=75.89 SEEK seekL before/clone-of-playing +100ms a=0.6298 b=0.6298 phase_diff_ms=0.0
+  T=76.57 SEEK seekL before/clone-of-base asked=0.5090 immediately a=0.5090 b=0.5090
+  T=76.69 SEEK seekL before/clone-of-base +100ms a=0.6309 b=0.6309 phase_diff_ms=-0.0
+  T=77.39 SEEK seekL after/clone-of-playing asked=0.5188 immediately a=0.5188 b=0.5187
+  T=77.49 SEEK seekL after/clone-of-playing +100ms a=0.6204 b=0.6203 phase_diff_ms=0.0
+  T=78.19 SEEK seekL after/clone-of-base asked=0.5199 immediately a=0.5199 b=0.5199
+  T=78.31 SEEK seekL after/clone-of-base +100ms a=0.6389 b=0.6389 phase_diff_ms=0.0
+  T=78.99 SEEK seekL before/clone-of-playing asked=0.5210 immediately a=0.5210 b=0.5210
+  T=79.10 SEEK seekL before/clone-of-playing +100ms a=0.6312 b=0.6312 phase_diff_ms=0.0
+  T=79.80 SEEK seekL before/clone-of-base asked=0.5191 immediately a=0.5308 b=0.5191
+  T=79.91 SEEK seekL before/clone-of-base +100ms a=0.6236 b=0.6120 phase_diff_ms=11.6
+  T=80.62 SEEK seekL after/clone-of-playing asked=0.5405 immediately a=0.5405 b=0.5405
+  T=80.74 SEEK seekL after/clone-of-playing +100ms a=0.6596 b=0.6595 phase_diff_ms=0.0
+  T=81.44 SEEK seekL after/clone-of-base asked=0.5504 immediately a=0.5504 b=0.5504
+  T=81.54 SEEK seekL after/clone-of-base +100ms a=0.6491 b=0.6490 phase_diff_ms=0.0
+  T=83.27 TELL granularity: 475 frames, 473 value changes, min step 0.0087 s, max step 0.0406 s
+  T=85.29 PHASE_MARK xfade_start round=1 order=seek-then-play a=0.2216 b=0.2216
+  T=86.30 PHASE_MARK xfade_end round=1
+  T=86.82 PHASE_MARK xfade_start round=2 order=seek-then-play a=0.1106 b=0.1193
+  T=87.84 PHASE_MARK xfade_end round=2
+  T=88.34 PHASE_MARK xfade_start round=3 order=seek-then-play a=0.0315 b=0.0314
+  T=89.34 PHASE_MARK xfade_end round=3
+  T=89.85 PHASE_MARK xfade_start round=4 order=play-then-seek a=0.7001 b=0.7001
+  T=90.87 PHASE_MARK xfade_end round=4
+  T=91.39 PHASE_MARK xfade_start round=5 order=play-then-seek a=0.4004 b=0.4003
+  T=92.41 PHASE_MARK xfade_end round=5
+  T=92.92 PHASE_MARK xfade_start round=6 order=play-then-seek a=0.3299 b=0.3299
+  T=93.94 PHASE_MARK xfade_end round=6
+  T=100.30 PAUSE before a(playing=true tell=0.172) c(playing=true tell=0.172)
+  T=100.60 PAUSE after Source:pause a(playing=false tell=0.181) c(playing=true tell=0.390)
+  T=101.79 PAUSE 1.2 s later a(playing=false tell=0.181) c(playing=true tell=0.771)
+  T=102.10 RESUME after Source:play a(playing=true tell=0.492) c(playing=true tell=0.282)
+  T=102.50 love.audio.pause() a(playing=true tell=0.092) c(playing=true tell=0.682)
+  T=102.90 love.audio.play(a, c) a(playing=true tell=0.461) c(playing=true tell=0.251)
+  T=106.30 music isPlaying=true duration=29.54
+  T=106.47 ONESHOT i=1 isPlaying at +0.15 s = true (expected true)
+  T=106.92 ONESHOT i=1 isPlaying at +0.6 s = false (expected false)
+  T=107.49 ONESHOT i=5 isPlaying at +0.15 s = true (expected true)
+  T=107.94 ONESHOT i=5 isPlaying at +0.6 s = false (expected false)
+  T=108.54 ONESHOT i=1 isPlaying at +0.15 s = true (expected true)
+  T=108.99 ONESHOT i=1 isPlaying at +0.6 s = false (expected false)
+  T=109.60 ONESHOT i=5 isPlaying at +0.15 s = true (expected true)
+  T=110.04 ONESHOT i=5 isPlaying at +0.6 s = false (expected false)
+  T=110.64 ONESHOT i=1 isPlaying at +0.15 s = true (expected true)
+  T=111.09 ONESHOT i=1 isPlaying at +0.6 s = false (expected false)
+  T=111.65 ONESHOT i=5 isPlaying at +0.15 s = true (expected true)
+  T=112.10 ONESHOT i=5 isPlaying at +0.6 s = false (expected false)
+  T=116.32 BULK before love.audio.pause(): playing=3 active=4
+  T=116.32 BULK love.audio.pause() ok=true returned=table#4
+  T=117.32 BULK after love.audio.pause(): playing=3 active=4 tell(last)=0.400
+  T=119.32 BULK Source:stop() on each: playing=0 active=1
+  T=122.33 DANGER skipped (run with --danger=playlist|playtable|pauselist|stoplist|pauseall|stopall)
+  T=128.34 SUMMARY frames=7583 active=0
+  T=128.34 DONE
+
+heartbeats=69 fps min/avg/max = 13/58.5/61, worst maxdt 1643 ms, frames>25ms total 79, frames>50ms total 27

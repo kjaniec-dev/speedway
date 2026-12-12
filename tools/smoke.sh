@@ -5,7 +5,7 @@
 #
 #   sh tools/smoke.sh          quick set (the P1-01 regression paths)
 #   sh tools/smoke.sh full     every scenario x profile x behaviour
-#   sh tools/smoke.sh part N   one item (1-6) of the quick set (CI runs them in parallel)
+#   sh tools/smoke.sh part N   one item (1-9) of the quick set (CI runs them in parallel)
 #
 # A run only counts as passed when the app printed its "[smoke] OK" marker; a clean exit status alone is not enough.
 # love / xvfb-run are optional on a developer machine (the script skips), but required when CI is set (GitHub Actions
@@ -39,6 +39,25 @@ run() { # scenario heats profile behaviour
   echo "$ok" | sed 's/^\[smoke\] OK: //'
 }
 
+# the arcade loop (G3): real app, arcade machine, scripted stations, timers scaled by --arcade_scale; its own save directory
+arcade() { # scenario [extra love args]
+  name="$1"; shift
+  printf '== smoke arcade %s: ' "$name"
+  save="${ARCADE_SAVE:-$(mktemp -d)}"
+  out=$(XDG_DATA_HOME="$save" timeout 900 xvfb-run -a love . --arcade --arcade_scale=0.1 --smoke="$name" "$@" 2>&1) || {
+    echo FAIL
+    echo "$out" | grep -E "SMOKE|\[smoke\]|\[arcade\]|src/" | tail -25
+    exit 1
+  }
+  ok=$(echo "$out" | grep -E "^\[smoke\] OK" || true)
+  if [ -z "$ok" ]; then
+    echo "FAIL (no [smoke] OK marker in the output)"
+    echo "$out" | tail -25
+    exit 1
+  fi
+  echo "$ok" | sed 's/^\[smoke\] OK: //'
+}
+
 # the quick set, numbered so that CI can run the items in parallel (sh tools/smoke.sh part N)
 quick() {
   case "$1" in
@@ -48,13 +67,17 @@ quick() {
     4) run heats 4 simulation carryb ;;   # P1-02: B held through four heats' screens
     5) run heats 4 simulation creep ;;    # four heats with false starts, standings screens, final, rematch
     6) run heats 4 arcade clean ;;
-    *) echo "no quick smoke item $1 (1-6)"; exit 2 ;;
+    7) arcade loop --rounds=2 ;;          # G3: attract, demo, join, menus, race, podium, rematch, idle abandon, attract
+    8) arcade two; arcade lost ;;         # G3: two seats with an idle hand-over; controller lost and replugged
+    9) ARCADE_SAVE=$(mktemp -d); export ARCADE_SAVE; arcade records; arcade records_read; unset ARCADE_SAVE; arcade lastlap ;; # records survive a restart; the last finisher's final lap
+    *) echo "no quick smoke item $1 (1-9)"; exit 2 ;;
   esac
 }
 
 if [ "$1" = "part" ]; then
   quick "$2"
 elif [ "$1" = "full" ]; then
+  arcade repeat --rounds=4
   for profile in arcade simulation; do
     for behaviour in clean creep gas carry carryb idle; do
       run single 1 "$profile" "$behaviour"
@@ -62,6 +85,6 @@ elif [ "$1" = "full" ]; then
     done
   done
 else
-  for n in 1 2 3 4 5 6; do quick "$n"; done
+  for n in 1 2 3 4 5 6 7 8 9; do quick "$n"; done
 fi
 echo "== smoke OK"

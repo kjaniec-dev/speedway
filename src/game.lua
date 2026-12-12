@@ -48,6 +48,8 @@ function Game.new(opts)
   self.drawOrder, self.drawKey = {}, {}
   self.heartbeat = love.system.getOS() == "Web"
   self.look = opts.look == "night" and "night" or "day"
+  self.hosted = opts.hosted == true -- arcade-hosted: src/arcade/app.lua owns the flow (screens, pause, new sessions)
+  self.frameEvents = {}
   self:newSession(opts.profile or "arcade")
   self:setResolution(opts.res or "640x512")
   if opts.ffwd then self:fastForward(opts.ffwd, opts.stop) end
@@ -88,6 +90,52 @@ function Game:newSession(profileId)
   Devices.requireRelease()
 end
 
+-- Arcade-hosted mode (G3). The app builds the session for the arcade machine; this keeps the stadium, canvases and
+-- effects (a look change switches the cached look). It does NOT latch the buttons: the machine's `requireRelease`
+-- command does.
+-- sopts = Session.new options (see Setup.sessionOpts); look = "day" | "night" | nil (keep).
+function Game:hostSession(sopts, look)
+  local overrides
+  if self.dev then overrides = require("src.dev.tuning").load(sopts.profile or "arcade") end
+  sopts.track = sopts.track or self.trackId
+  sopts.overrides = overrides
+  self.session = Session.new(sopts)
+  self.profile = self.session.profile
+  self.params = self.session.params
+  self.baseParams = Params.build(self.profile)
+  self.world = self.session.heat.world
+  self.lastState = "heat"
+  self.screenTime = 0
+  self.paused, self.pauseReason, self.lostSlots = false, nil, nil
+  if look and look ~= self.look and (look == "day" or look == "night") and self.layout then self:useLook(look) end
+  if self.effects then self.effects:clear(true) end
+  self.acc = 0
+end
+
+-- Arcade-hosted update: only the simulation. Screens, pausing and what happens when a heat ends belong to the machine.
+function Game:hostedUpdate(dt, paused)
+  self.animTime = self.animTime + math.min(dt, MAX_FRAME)
+  local s = self.session
+  self.hostedPaused = paused or false
+  if s.state ~= self.lastState then self:enterState(s.state) end
+  if s.state ~= "heat" then
+    self.screenTime = self.screenTime + dt
+    return
+  end
+  if paused then
+    self.acc = 0
+    return
+  end
+  self.acc = self.acc + math.min(dt, MAX_FRAME) * self.timeScale
+  local guard = 0
+  while self.acc >= World.DT and s.state == "heat" and guard < 60 do
+    self:simStep()
+    self.acc = self.acc - World.DT
+    guard = guard + 1
+  end
+  if s.state ~= "heat" then self:enterState(s.state) end
+end
+
 function Game:setResolution(res)
   Screen.init(res)
   if not love.window.getFullscreen() then Screen.fitWindow() end
@@ -98,16 +146,35 @@ function Game:setResolution(res)
   self.post = Post.load(Screen.w, Screen.h)
 end
 
-function Game:rebuildCanvases()
-  self.art = Stadium.build(self.trackBuilt, self.layout, { look = self.look })
-  self.stadium = self.art.base
+-- Both looks (day / night) are cached: a look change costs a table lookup, not a stadium rebuild (about a second on
+-- software GL), so the arcade demo can rotate looks without a hitch. A resolution or window change drops the cache.
+function Game:buildLook(look)
+  local art = Stadium.build(self.trackBuilt, self.layout, { look = look })
   if self.dev then
-    print(("stadium (%s, %s): built in %.0f ms, %d animated items"):format(self.res, self.look, self.art.buildMs,
-      #self.art.anim.items))
+    print(("stadium (%s, %s): built in %.0f ms, %d animated items"):format(self.res, look, art.buildMs,
+      #art.anim.items))
   end
-  self.effects = Effects.new(self.layout, {
-    dirt = self.art.dirt, vscale = Bikes.pxPerMetre() / self.layout.ppm, shake = not self.opts.noshake,
+  local fx = Effects.new(self.layout, {
+    dirt = art.dirt, vscale = Bikes.pxPerMetre() / self.layout.ppm, shake = not self.opts.noshake,
   })
+  self.looks[look] = { art = art, effects = fx }
+end
+
+function Game:useLook(look)
+  if not self.looks[look] then self:buildLook(look) end
+  local e = self.looks[look]
+  self.look = look
+  self.art, self.stadium, self.effects = e.art, e.art.base, e.effects
+end
+
+-- Build the other look in advance (the arcade does it behind the boot screen).
+function Game:prebuildLook(look)
+  if not self.looks[look] then self:buildLook(look) end
+end
+
+function Game:rebuildCanvases()
+  self.looks = {}
+  self:useLook(self.look)
 end
 
 function Game:resized()
@@ -179,6 +246,7 @@ function Game:simStep()
   local s = self.session
   local events = Session.step(s, self:humanActions())
   self.effects:tick(s.heat.world, World.DT, events)
+  if self.hosted and self.stepHook then self.stepHook(events, s) end
   return events
 end
 
@@ -412,13 +480,15 @@ function Game:drawLighting()
   if art.drawLighting then art.drawLighting(self.animTime) end
 end
 
-function Game:draw()
+-- The race scene and, in the heat-result / standings states, the result screens (no Screen.begin / finish).
+-- `withScreens = false` draws the race only (arcade demo, podium backdrop).
+function Game:drawContent(withScreens)
   local s = self.session
   local L = self.layout
-  local alpha = (self.paused or self.fixedStep or s.state ~= "heat") and 1 or (self.acc / World.DT)
-  Screen.begin()
+  local alpha = (self.paused or self.hostedPaused or self.fixedStep or s.state ~= "heat") and 1 or (self.acc / World.DT)
   love.graphics.setColor(1, 1, 1)
   self:drawRace(alpha)
+  if withScreens == false then return end
   if s.state == "result" then
     Screens.heatResult(L, s, self:anyHuman(), self.screenTime)
   elseif s.state == "standings" then
@@ -426,6 +496,11 @@ function Game:draw()
   elseif s.state == "final" then
     Screens.standings(L, s, true, self:anyHuman(), self.screenTime)
   end
+end
+
+function Game:draw()
+  Screen.begin()
+  self:drawContent(true)
   Screen.finish(self.postEnabled and self.post or nil)
   if self.dev then require("src.dev.overlay").draw(self) end
 end
@@ -446,7 +521,10 @@ function Game:cycleSlideMode()
 end
 
 function Game:keypressed(key)
-  if key == "escape" then love.event.quit() return end
+  if key == "escape" then
+    if not self.hosted then love.event.quit() end -- arcade-hosted: the app applies D6 (production ignores Escape)
+    return
+  end
   if key == "f9" then Screen.toggleMode() return end
   if key == "f11" or (key == "return" and love.keyboard.isDown("lalt", "ralt")) then
     Screen.toggleFullscreen()

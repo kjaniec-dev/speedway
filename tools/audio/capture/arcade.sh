@@ -22,7 +22,8 @@ set +e
 XDG_DATA_HOME="$WORK/save" ALSOFT_CONF="$WORK/alsoft.conf" $RUNNER love . --arcade --arcade_scale="$SCALE" --smoke=audiorec > "$WORK/love.log" 2>&1
 STATUS=$?
 set -e
-grep -E "^\[smoke\]|SMOKE|\[arcade\]" "$WORK/love.log" | tail -30
+grep -E "^\[smoke\]|SMOKE|\[arcade\]" "$WORK/love.log" > "${OUT%.wav}.log" || true
+tail -30 "${OUT%.wav}.log"
 cp "$WORK/capture.wav" "$OUT" 2>/dev/null || { echo "no capture.wav was written (exit $STATUS)"; exit 1; }
 echo "capture: $OUT"
 grep -q "^SMOKE OK" "$WORK/love.log" || { echo "the scripted loop did not report SMOKE OK"; exit 1; }

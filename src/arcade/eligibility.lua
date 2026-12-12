@@ -53,8 +53,20 @@ local function track(obs, slot, idx, human)
   return obs.riders[slot]
 end
 
+-- The closing lap of a rider whose heat ended before the line was crossed (src/arcade/laptail.lua measured it with the
+-- simulation's own stepping). Only a lap that was clean up to the end of the heat can be added.
+function Observer:addClosingLap(slot, lap, ticks)
+  local st = self.riders[slot]
+  if not st or st.dirty or st.ok[lap] ~= nil or type(ticks) ~= "number" or ticks <= 0 then return false end
+  st.ok[lap] = true
+  self.closing = self.closing or {}
+  self.closing[slot] = { lap = lap, ticks = ticks }
+  return true
+end
+
 function Observer:reset(heat)
   self.heat = heat
+  self.closing = nil
   self.riders, self.order = {}, {}
   self.decisionsSeen, self.lastTick, self.missed, self.handedOver = 0, nil, false, false
 end
@@ -206,9 +218,12 @@ function E.lapRecords(heat, slot, obs, ctx)
   local times = rr.laps.lapTimes
   local colour = heat.riders[i].color
   local players = playersFor(heat, ctx)
-  for k = 1, math.min(heat.laps or 0, #times) do
-    if st.ok[k] then
-      out[#out + 1] = { kind = "lap", ms = floor(times[k] * 1000 / World.HZ + 0.5), colour = colour,
+  local closing = obs.closing and obs.closing[slot]
+  for k = 1, heat.laps or 0 do
+    local ticks = times[k]
+    if ticks == nil and closing and closing.lap == k then ticks = closing.ticks end
+    if ticks and st.ok[k] then
+      out[#out + 1] = { kind = "lap", ms = floor(ticks * 1000 / World.HZ + 0.5), colour = colour,
         players = players, lap = k }
     end
   end

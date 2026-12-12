@@ -12,6 +12,8 @@
 --   lost      controller lost on a seat during the heat (pause, replug resumes; no keyboard needed)
 --   records   a perfect "human" (the AI drives seat 1) sets a heat time and laps: persisted (run twice with
 --             --smoke=records and a shared XDG_DATA_HOME: the second run must read the entries back)
+--   lastlap   the human finishes LAST (held back at the start): the heat ends on its flag, the closing lap is measured after
+--             the heat (src/arcade/laptail.lua), all laps are recorded, the heat is submitted exactly once
 --   audiorec  one loop in real time (for recording the audio of the real game)
 --   repeat    N full loops (--rounds=N, default 3) with timers at 0.05: bounded memory and counters across sessions
 local SmokeArcade = {}
@@ -332,6 +334,66 @@ function SmokeArcade.install(app, args)
     expect(#list >= 1, "no heat record after a clean AI-driven heat")
     local laps = app.records:top("classic", "arcade", "lap", 5)
     expect(#laps >= 1, "no lap record")
+    local h = session().heat
+    local order = h.riders[1].finishOrder
+    local closing = app.obs and app.obs.closing and app.obs.closing[1]
+    log("human finished %s of %d; closing lap measured after the flag: %s; lap records %d of %d laps", tostring(order),
+      #h.riders, closing and "yes" or "no", #laps, h.laps)
+    if before == 0 then expect(#laps == h.laps, "a clean heat must record every lap, the closing one included") end
+    expect(#app.newRecords >= 1, "the app did not flag new records for the podium")
+    app.settings:flush()
+    app.records:flush()
+    expect(not app.records:persistFailed(), "records could not be written")
+    expect(love.filesystem.getInfo("records.dat", "file") ~= nil, "records.dat missing")
+  end
+
+  function scenarios.lastlap()
+    -- the AI drives seat 1 as a perfect human: a legitimate heat time and clean laps are recorded
+    local Racer = require("src.ai.racer")
+    local ai, n = nil, 0
+    game.humanActions = function(self)
+      local s = self.session
+      local acts = {}
+      if s.human[1] then
+        ai = ai or Racer.new({ personality = "technician", difficulty = 0.9, seed = 5, base = s.rules.ai.corner,
+          pace = s.rules.ai.pace.technician })
+        acts[1] = Racer.act(ai, s.heat, 1)
+        -- a rider who stays off the throttle for the first 3 s of the race and then rides at full pace: it finishes last,
+        -- so the heat ends on its own flag and its closing lap has to be measured after the heat
+        local h = s.heat
+        n = n + 1
+        if acts[1] and h.phase == "racing" and h.world.tick - h.raceStartTick < 360 then
+          acts[1] = { steer = acts[1].steer, throttle = false, slide = false }
+        end
+      end
+      return acts
+    end
+    local before = #app.records:top("classic", "arcade", "heat", 5)
+    log("records before: %d heat entries", before)
+    startQuick(false)
+    drivers[1] = false
+    down(1, "a") -- a real rider holds the throttle: not idle (the AI supplies the actual actions)
+    playHeat()
+    note()
+    releaseAll()
+    for _ = 1, 20 do tick() end
+    tap(1, "a")
+    waitFor(inState("podium"), "podium", 60 * 60 * 6)
+    local list = app.records:top("classic", "arcade", "heat", 5)
+    log("heat records now: %d (best %s ms)", #list, tostring(list[1] and list[1].ms))
+    expect(#list >= 1, "no heat record after a clean AI-driven heat")
+    local laps = app.records:top("classic", "arcade", "lap", 5)
+    expect(#laps >= 1, "no lap record")
+    local h = session().heat
+    local order = h.riders[1].finishOrder
+    local closing = app.obs and app.obs.closing and app.obs.closing[1]
+    log("human finished %s of %d; closing lap measured after the flag: %s; lap records %d of %d laps", tostring(order),
+      #h.riders, closing and "yes" or "no", #laps, h.laps)
+    if before == 0 then expect(#laps == h.laps, "a clean heat must record every lap, the closing one included") end
+    expect(order == #h.riders, "the scripted human was meant to finish last, it finished " .. tostring(order))
+    expect(closing and closing.lap == h.laps, "the last finisher's closing lap was not measured")
+    expect(app.recorder.submissions == 1, "the heat was submitted " .. app.recorder.submissions .. " times")
+    expect(#app.records:top("classic", "arcade", "heat", 5) == 1, "expected exactly one heat record")
     expect(#app.newRecords >= 1, "the app did not flag new records for the podium")
     app.settings:flush()
     app.records:flush()

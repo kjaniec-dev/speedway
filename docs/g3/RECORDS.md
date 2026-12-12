@@ -239,9 +239,20 @@ over **in this heat**). Abandoned sessions never reach `phase == "done"`, so the
 
 Known limits and decisions to be aware of:
 
-1. **The last finisher's final lap is usually missing.** `Laps` closes a lap when the bike reference crosses the line, a few ticks
-   after the finish check (front axle) fires; when the heat ends on the same tick (everybody finished) that last lap is not in
-   `lapTimes`. The heat time is exact; a human who finishes last just has laps 1..3. (Seen in a real heat: 3 of 4 `lapTimes`.)
+1. **The closing lap of the last finisher (fixed, `src/arcade/laptail.lua`, `src/arcade/recorder.lua`).** `Laps` closes a lap when
+   the bike reference crosses the start line, about 7 ticks (0.06 s) after the finish check (front axle, at the grid distance
+   `laps * length`) fires. Riders who finish earlier keep riding in the `finishing` phase and the simulation closes their last lap;
+   the last finisher ends the heat on the tick of the flag, so the simulation never closes theirs (3 of 4 `lapTimes`). Nothing
+   about the simulation changed. After the heat the recorder copies the rider (the track, rules, parameters and surface are
+   read-only and shared) and steps the COPY with `World.step`, feeding it the controls the player really holds, resolved by
+   `Heat.resolveInput` as in the finishing phase (a finished rider is a ghost: nobody can touch it), until `Laps.update` closes the
+   lap. The lap is the same tick count the unchanged simulation produces if the heat is simply continued (test: copy vs the real
+   continuing heat, equal to the tick). It is offered to the records like any other lap, only when it was clean up to the flag (no
+   fall, no repositioning, no decision against the rider, after the last restart) and the heat result is eligible (finished, no
+   penalty, no exclusion, no demo / developer use / hand-over). A fall, the rider going out, or no crossing within 2 s gives no
+   lap. Submission stays ONE `submitMany` per heat, now delayed by those few ticks (7 in practice); anything that would replace the
+   heat, observer or session flushes first (`Recorder:flush`), so nothing is lost or submitted twice. Not used: a lap time from
+   `finishTime - lapStart` (the finish is not at the line: a different distance), or any extrapolation.
 2. A fall, penalty or exclusion elsewhere in the same heat does not affect other riders (except a hand-over, above).
 3. A fall does not void the **heat** time (plan: only laps are affected), a time penalty does.
 

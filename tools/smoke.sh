@@ -69,7 +69,7 @@ quick() {
     6) run heats 4 arcade clean ;;
     7) arcade loop --rounds=2 ;;          # G3: attract, demo, join, menus, race, podium, rematch, idle abandon, attract
     8) arcade two; arcade lost ;;         # G3: two seats with an idle hand-over; controller lost and replugged
-    9) ARCADE_SAVE=$(mktemp -d); export ARCADE_SAVE; arcade records; arcade records_read; unset ARCADE_SAVE ;; # records survive a restart
+    9) ARCADE_SAVE=$(mktemp -d); export ARCADE_SAVE; arcade records; arcade records_read; unset ARCADE_SAVE; arcade lastlap ;; # records survive a restart; the last finisher's final lap
     *) echo "no quick smoke item $1 (1-9)"; exit 2 ;;
   esac
 }

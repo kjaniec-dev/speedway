@@ -105,7 +105,8 @@ debounced (0.2 s). Not verified: Safari/Firefox, tab hidden, a physical gamepad,
 - Levels were set from a measured budget; the real-game recording (110 s, final defaults) peaks at -7 dBFS (right channel), RMS -29.6 dBFS, no clipping,
   longest silence 2.76 s (the start); defaults raised to master 10, engines 9, effects 9, crowd 7, music 7: tune `Mix.NOMINAL` / defaults after listening.
 - Title track is sparse between bike passes (about 3.5 s); JOIN helmets and how-to icons are small at 512x384 (see `docs/g3/SCREENS.md`).
-- Last lap of a last finisher is usually missing from lap records (the lap closes after the heat ends); the heat time is exact.
+- The closing lap of the last finisher is measured by stepping a copy of the rider for the few ticks (about 7) between the flag and
+  the line, with the player's real controls (`docs/g3/RECORDS.md` section 6, item 1); a fall or no crossing within 2 s gives no lap.
 - Stadium signage still reads "SPEEDWAY '96" (decision D1: G4). Time Attack and Practice are not in G3 (D5).
 - No initials entry (D4). Difficulty does not partition records; profile does.
 - Physical controllers, real-hardware browser fps, native macOS performance: not verified.

@@ -13,6 +13,7 @@ local Setup = require("src.arcade.setup")
 local Nav = require("src.arcade.nav")
 local Machine = require("src.arcade.machine")
 local Eligibility = require("src.arcade.eligibility")
+local Recorder = require("src.arcade.recorder")
 local Records = require("src.store.records")
 local Settings = require("src.store.settings")
 local lfs = require("src.store.love_fs")
@@ -78,8 +79,13 @@ function App.new(args)
   self.sessionLive = false
   self.demo = false
   self.humans = {}
-  self.collected = nil
-  self.newRecords = {}
+  self.recorder = Recorder.new({
+    records = self.records, stadiumId = self.stadiumId,
+    actionOf = function(slot) return self.game:humanActions()[slot] end,
+    ctx = function() return self:eligibilityCtx() end,
+    onNew = function() if self.audio then self.audio:cue("record") end end,
+  })
+  self.newRecords = self.recorder.newRecords
   self.operatorQuit = false
   self.flushT = 0
   self.frameEvents = {}
@@ -111,7 +117,7 @@ function App:newObserver()
   for slot in pairs(self.humans) do slots[#slots + 1] = slot end
   table.sort(slots)
   self.obs = Eligibility.observer(slots)
-  self.collected = nil
+  self.recorder:begin(self.obs, self.humans)
 end
 
 function App:onStep(events, s)
@@ -122,19 +128,22 @@ function App:onStep(events, s)
 end
 
 function App:startSession(c)
+  self.recorder:flush(self.game.session)
   local sopts = Setup.sessionOpts(c.setup, c.seats, c.seed)
   self.game:hostSession(sopts, c.look)
   self.sessionLive = true
   self.demo = c.demo == true
   self.humans = {}
   for _, slot in ipairs(c.seats) do self.humans[slot] = true end
-  self.newRecords = {}
+  self.recorder.newRecords = {}
+  self.newRecords = self.recorder.newRecords
   self:newObserver()
   local seats = #c.seats > 0 and table.concat(c.seats, ",") or "-"
   print(("[arcade] session %s: seats %s, %s, seed %d"):format(c.reason, seats, tostring(sopts.heats), c.seed))
 end
 
 function App:advance()
+  self.recorder:flush(self.game.session)
   local s = self.game.session
   local before = s.state
   Session.advance(s)
@@ -159,6 +168,7 @@ function App:execute(c)
   if name == "newSession" then
     self:startSession(c)
   elseif name == "endSession" then
+    self.recorder:flush(self.game.session)
     self.sessionLive = false
     if self.audio then self.audio:cue("session_end") end
   elseif name == "advance" then
@@ -184,28 +194,14 @@ end
 
 -- Records: a heat just ended -> everything it may record, once --------------------------------------------------------
 
-function App:collectRecords()
-  local s = self.game.session
-  if self.demo or not self.sessionLive or s.state ~= "result" or self.collected == s.heat or not self.obs then
-    return
-  end
-  self.collected = s.heat
+function App:eligibilityCtx()
   local m = self.machine
   local ctx = { demo = self.demo, devUsed = self.dev or m.session.devUsed, handedOver = m.session.handedOver,
     humans = self.humans }
   local n = 0
   for _ in pairs(self.humans) do n = n + 1 end
   ctx.players = math.max(1, n)
-  local entries = Eligibility.collect(s.heat, self.obs, ctx)
-  if #entries == 0 then return end
-  local ranks = self.records:submitMany(self.stadiumId, s.profileId, entries)
-  for i, e in ipairs(entries) do
-    if ranks[i] then
-      self.newRecords[#self.newRecords + 1] =
-        { kind = e.kind, rank = ranks[i], slot = e.slot, ms = e.ms, colour = e.colour }
-    end
-  end
-  if #self.newRecords > 0 and self.audio then self.audio:cue("record") end
+  return ctx
 end
 
 -- Frame ---------------------------------------------------------------------------------------------------------
@@ -239,7 +235,7 @@ function App:update(dt)
   end
   if self.sessionLive then
     game:hostedUpdate(dt, m.paused or (game.paused and game.pauseReason == "dev"))
-    self:collectRecords()
+    self.recorder:update(dt, game.session, m.paused)
   else
     game.animTime = game.animTime + math.min(dt, 0.25)
   end
